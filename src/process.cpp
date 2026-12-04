@@ -519,6 +519,28 @@ bool named(const wchar_t* s, okw_uptr n, const char* key) {
     }
     return k < n && s[k] == L'=';
 }
+// The preference of a start that states none: the one the environment it is
+// given carries (openkal 0.26.1, clause 7.17) --- the caller's own where the
+// caller passes its environment on, else what the composed one names, the
+// default where it names none. Read as env.cpp reads KAL_RESOURCES.
+int carried_preference(const char** envp, const kal_uintptr* lens, kal_uintptr envc) {
+    if (envc == 0) return kal_env_resources();
+    constexpr okw_uptr kName = sizeof "KAL_RESOURCES=" - 1;
+    auto is = [](const char* v, kal_uintptr n, const char* word) {
+        kal_uintptr k = 0;
+        for (; word[k]; ++k) if (k >= n || v[k] != word[k]) return false;
+        return k == n;
+    };
+    for (kal_uintptr i = 0; i < envc; ++i) {
+        if (!named(envp[i], lens[i], "KAL_RESOURCES")) continue;
+        const char* v = envp[i] + kName;
+        const kal_uintptr n = lens[i] - kName;
+        return is(v, n, "performance") ? KAL_RESOURCES_PERFORMANCE
+             : is(v, n, "economy")     ? KAL_RESOURCES_ECONOMY
+                                       : KAL_RESOURCES_BALANCED;
+    }
+    return KAL_RESOURCES_BALANCED;
+}
 // KAL_RESOURCES is this start's only where the start states a preference; one
 // that states none leaves the caller's variable where it is, so the preference
 // is inherited through the environment the caller gives (openkal 0.26.1, clause
@@ -855,7 +877,7 @@ int kal_process_spawn(const kal_spawn* how,
     const int asked_preference = preference == KAL_SPAWN_RESOURCES_PERFORMANCE ? KAL_RESOURCES_PERFORMANCE
                                : preference == KAL_SPAWN_RESOURCES_ECONOMY     ? KAL_RESOURCES_ECONOMY
                                : preference == KAL_SPAWN_RESOURCES_BALANCED    ? KAL_RESOURCES_BALANCED
-                                                                               : kal_env_resources();
+                                                                               : carried_preference(envp, envp_lens, envc);
     const char* resources = preference == KAL_SPAWN_RESOURCES_PERFORMANCE ? "performance"
                           : preference == KAL_SPAWN_RESOURCES_ECONOMY     ? "economy"
                           : preference == KAL_SPAWN_RESOURCES_BALANCED    ? "balanced" : nullptr;

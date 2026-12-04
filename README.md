@@ -34,7 +34,10 @@ substitutes a drive and observes both directories.
 **A start that states no preference leaves the environment as it was given**
 (openkal 0.26.1, clause 7.17). A start removed every `KAL_RESOURCES` variable the
 caller gave and wrote this process's own preference where it was not balanced; the
-variable is now written only for a start that states a preference.
+variable is now written only for a start that states a preference. The low memory
+priority a starter sets for economy follows the same preference: the one the given
+environment carries, so a caller that composes an environment naming economy holds
+a program that does not read the preference to it.
 
 ## What 0.23.1 corrects
 
