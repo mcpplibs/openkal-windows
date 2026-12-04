@@ -579,6 +579,20 @@ void listing_give(listing* s, bool ended) {
 
 }  // namespace
 
+namespace okw {
+// The two words of a node's identity (the volume's serial number and the file's
+// index on it), by the enquiry `fill' makes: what a start compares to know that
+// a name it gives opens the directory a handle is (process.cpp, `given_name').
+bool node_identity(void* h, kal_u64 out[2]) {
+    kal_node_info info{};
+    info.self_size = sizeof info;
+    if (fill(h, KAL_INFO_IDENTITY, &info) != kal_ok || !(info.present & KAL_INFO_IDENTITY)) return false;
+    out[0] = info.identity[0];
+    out[1] = info.identity[1];
+    return true;
+}
+}  // namespace okw
+
 extern "C" {
 
 kal_uintptr kal_fs_preopen_count(void) { kal_uintptr n = 0; table(&n); return n; }

@@ -4,16 +4,40 @@ An implementation of [openkal](https://github.com/mcpplibs/openkal) for Windows.
 
 ```toml
 [dependencies]
-openkal = "0.26.0"
+openkal = "0.26.1"
 
 [target.'cfg(windows)'.dependencies]
-openkal-windows = "0.23.1"
+openkal-windows = "0.23.2"
 ```
 
 Its purpose is as much to test the specification as to be used. openkal was
 drawn against systems that share an ancestry; a third implementation on a system
 that shares none of it is what turns "this interface is not Unix's shape" from a
 claim into an observation.
+
+## What 0.23.2 changes
+
+**A started program is named as its starter spelled its directories** (mcpp#1032).
+A start named the image's directory and the working directory by the final paths
+the system reports for their handles, which are physical: under a substituted
+drive a program started through `kal_process_spawn` read its module's name and its
+working directory physically, while the same program started directly read them
+under the drive its starter used, and an environment that authorises by spelling
+refused it. A directory is now named, in order, by the name it was preopened under;
+within the working directory, by the working directory's name and the rest of the
+path; and otherwise by the final path, as before. A name from the first two is used
+only when it opens the same object (volume serial number and file index), so a
+directory renamed since it was preopened is named by its final path. No name is
+kept for a handle (clause 7.1). `tests/a_started_program_is_named_as_its_starter_spelled_it.cpp`
+substitutes a drive and observes both directories.
+
+**A start that states no preference leaves the environment as it was given**
+(openkal 0.26.1, clause 7.17). A start removed every `KAL_RESOURCES` variable the
+caller gave and wrote this process's own preference where it was not balanced; the
+variable is now written only for a start that states a preference. The low memory
+priority a starter sets for economy follows the same preference: the one the given
+environment carries, so a caller that composes an environment naming economy holds
+a program that does not read the preference to it.
 
 ## What 0.23.1 corrects
 
