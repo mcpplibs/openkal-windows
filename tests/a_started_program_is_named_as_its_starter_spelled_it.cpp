@@ -116,20 +116,19 @@ child reporter{"report", [](std::vector<std::string>) {
     return 0;
 }};
 
-// Started under the alias: its working directory is its first preopen, named
-// as the alias. args[0] is the alias's drive ("Q:").
+// Started under the alias, in the directory its file is in: its working
+// directory is its first preopen, named as the alias. args[0] is the alias's
+// drive ("Q:"), args[1] the program's file name.
 child relay{"relay", [](std::vector<std::string> args) {
-    if (args.size() != 1 || args[0].size() != 2) return 2;
+    if (args.size() != 2 || args[0].size() != 2) return 2;
     kal_dir work{};
     char wname[1024];
     kal_uintptr wlen = 0;
     if (kal_fs_preopen(0, &work, wname, sizeof wname, &wlen) != kal_ok || wlen == 0 || wlen >= sizeof wname) return 3;
     const std::string here(wname, wlen);
-    std::string self = module_name();
-    if (!begins_with(self, here)) return 4;
-    self.erase(0, here.size());
-    while (!self.empty() && (self[0] == '\\' || self[0] == '/')) self.erase(0, 1);
-    std::printf("work=%s\n", here.c_str());
+    const std::string self = args[1];
+    std::printf("work=%s\nrelay.module=%s\nrelay.cwd=%s\n", here.c_str(), module_name().c_str(),
+                current_directory().c_str());
     for (const auto& [k, v] : lines_of(report(work, self, work))) std::printf("inside.%s=%s\n", k.c_str(), v.c_str());
     for (kal_uintptr i = 1; i < kal_fs_preopen_count(); ++i) {
         kal_dir d{};
@@ -167,7 +166,9 @@ UTest named_as_spelled{"a_started_program_is_named_as_its_starter_spelled_it", [
     } guard{ drive, directory.c_str() };
 
     const std::string alias{ static_cast<char>(letter), ':' };
-    const std::vector<std::string> command = child_command("relay", std::vector<std::string>{ alias });
+    std::string base_name;
+    for (wchar_t c : base) base_name.push_back(c < 0x80 ? static_cast<char>(c) : '?');
+    const std::vector<std::string> command = child_command("relay", std::vector<std::string>{ alias, base_name });
     std::wstring image = std::wstring(drive) + L"\\" + base;
     std::wstring line = L"\"" + image + L"\"";
     for (std::size_t i = 1; i < command.size(); ++i) {
