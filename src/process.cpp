@@ -125,8 +125,11 @@ okw_uptr given_name(HANDLE dir, wchar_t* out) {
     kal_dir work{}; char wname[1024]; kal_uintptr wlen = 0;
     if (kal_fs_preopen(0, &work, wname, sizeof wname, &wlen) == kal_ok && wlen > 0 && wlen < sizeof wname) {
         HANDLE wh = okw::unpack(work.h);
-        static thread_local wchar_t wfinal[okw::kMaxName];
-        static thread_local wchar_t candidate[okw::kMaxName];
+        // On the stack, as every name buffer of this implementation: a
+        // thread-local one is emulated TLS under mingw (__emutls_get_address),
+        // which the implementation must not reference.
+        wchar_t wfinal[okw::kMaxName];
+        wchar_t candidate[okw::kMaxName];
         const DWORD wn = wh ? GetFinalPathNameByHandleW(wh, wfinal, okw::kMaxName - 1,
                                                         FILE_NAME_NORMALIZED | VOLUME_NAME_DOS) : 0;
         if (wn != 0 && wn < okw::kMaxName - 1) {
