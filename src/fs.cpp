@@ -1,5 +1,6 @@
 #include "win.h"
 #include "endpoint.h"   // whether the local family exists (0.17)
+#include "etc.h"
 #include "handle.h"
 #include "rights.h"
 #include <openkal/env.h>
@@ -66,8 +67,9 @@ kal_duration to_nanoseconds(okw_i64 ticks) {
 // operations later as "no such file".
 struct preopen { char name[okw::kMaxName]; okw_uptr len; okw_uptr handle; };
 
-// The working directory, 26 volumes, and the root of the network's names.
-constexpr kal_uintptr kMaxPreopens = 28;
+// The working directory, 26 volumes, the root of the network's names, and
+// `/etc' (0.23.4).
+constexpr kal_uintptr kMaxPreopens = 29;
 
 // A directory of the object manager, by its own name.
 void* open_nt_directory(const wchar_t* nt, unsigned short bytes) {
@@ -286,6 +288,20 @@ preopen* table(kal_uintptr* count) {
             if (void* h = open_nt_directory(unc, 7 * sizeof(wchar_t))) {
                 t[used].name[0] = '/'; t[used].name[1] = '/'; t[used].name[2] = 0;
                 t[used].len = 2;
+                t[used].handle = okw::pack(h);
+                ++used;
+            }
+        }
+
+        // `/etc' (0.23.4): what a C library above openkal reads of the network
+        // --- the name servers, the hosts, the trust roots --- which this system
+        // keeps in stores of its own, written into a directory of the user's
+        // from them (etc.cpp). Last, so that no position given before moves.
+        if (used < kMaxPreopens) {
+            if (void* h = okw::etc::open()) {
+                const char name[] = "/etc";
+                for (int i = 0; i < 5; ++i) t[used].name[i] = name[i];
+                t[used].len = 4;
                 t[used].handle = okw::pack(h);
                 ++used;
             }
@@ -611,6 +627,7 @@ int kal_fs_preopen(kal_uintptr index, kal_dir* out,
 int kal_fs_open_dir(kal_dir base, const char* name, kal_uintptr len, kal_dir* out) {
     void* root = dir_handle(base);
     if (!root || out == nullptr || !okw::acceptable(name, len)) return kal_err_invalid;
+    okw::etc::before(root);
     const okw_u32 rights = okw::rights::of(root);
     if ((rights & okw::rights::unchanging) && okw::rights::known_absent(root, name, len)) {
         asked(root, false, name, len);
@@ -639,6 +656,7 @@ int kal_fs_open(kal_dir base, const char* name, kal_uintptr len,
                 kal_uintptr flags, kal_file* out) {
     void* root = dir_handle(base);
     if (!root || out == nullptr || !okw::acceptable(name, len)) return kal_err_invalid;
+    okw::etc::before(root);
 
     // FILE_READ_ATTRIBUTES ALWAYS, BECAUSE ASKING A FILE ABOUT ITSELF IS NOT
     // READING IT.
@@ -1048,6 +1066,7 @@ int kal_fs_info(kal_dir base, const char* name, kal_uintptr len,
                 kal_uintptr flags, kal_u32 wanted, kal_node_info* out) {
     void* root = dir_handle(base);
     if (!root || !info_ok(out) || !okw::acceptable(name, len)) return kal_err_invalid;
+    okw::etc::before(root);
     const okw_u32 rights = okw::rights::of(root);
     if ((rights & okw::rights::unchanging) && okw::rights::known_absent(root, name, len)) {
         asked(root, false, name, len);
@@ -1410,6 +1429,7 @@ int kal_fs_rename_flags(kal_dir from, const char* a, kal_uintptr alen,
 int kal_fs_list_begin(kal_dir d, kal_uintptr* iter) {
     void* root = dir_handle(d);
     if (!root || iter == nullptr) return kal_err_invalid;
+    okw::etc::before(root);
     void* own = nullptr;
     okw::wide_name empty("", 0);
     okw::object_attributes attrs{};

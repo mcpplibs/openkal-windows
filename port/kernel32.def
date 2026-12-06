@@ -55,6 +55,7 @@ GetProcessId
 GetProcessTimes
 GetQueuedCompletionStatus
 GetStdHandle
+GetSystemDirectoryW
 GetSystemInfo
 GetSystemTimePreciseAsFileTime
 GetThreadContext
@@ -66,6 +67,7 @@ InitializeProcThreadAttributeList
 IsProcessInJob
 K32GetMappedFileNameW
 K32GetProcessMemoryInfo
+LoadLibraryExW
 LoadLibraryW
 LocalFree
 MapViewOfFile

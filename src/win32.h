@@ -489,6 +489,11 @@ OKW_IMPORT LPWSTR* OKW_API CommandLineToArgvW(LPCWSTR, int*);
 // obtains the network interface. src/endpoint.h says why it is not linked.
 OKW_IMPORT HANDLE OKW_API LoadLibraryW(LPCWSTR);
 OKW_IMPORT void*  OKW_API GetProcAddress(HANDLE, LPCSTR);
+// A library of this system's that not every program loads, from this system's
+// directory alone, and the directory itself, where its tables are (src/etc.cpp,
+// 0.23.4).
+OKW_IMPORT HANDLE OKW_API LoadLibraryExW(LPCWSTR, HANDLE, DWORD);
+OKW_IMPORT UINT   OKW_API GetSystemDirectoryW(LPWSTR, UINT);
 
 // ── openkal 0.17 ────────────────────────────────────────────────────────────
 //
