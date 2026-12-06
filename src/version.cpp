@@ -20,7 +20,9 @@ kal_u64 kal_interfaces(void) {
          | KAL_IFACE_REGION
          // openkal.prof and openkal.debug for a program of this environment
          // (0.23): samples and a fault's report (observe.cpp).
-         | KAL_IFACE_PROF     | KAL_IFACE_DEBUG;
+         | KAL_IFACE_PROF     | KAL_IFACE_DEBUG
+         // 0.23.3 (openkal 0.26.2): Credential Manager (secret.cpp).
+         | KAL_IFACE_SECRET;
 }
 
 }

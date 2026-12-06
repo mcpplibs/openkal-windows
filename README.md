@@ -4,16 +4,38 @@ An implementation of [openkal](https://github.com/mcpplibs/openkal) for Windows.
 
 ```toml
 [dependencies]
-openkal = "0.26.1"
+openkal = "0.26.2"
 
 [target.'cfg(windows)'.dependencies]
-openkal-windows = "0.23.2"
+openkal-windows = "0.23.3"
 ```
 
 Its purpose is as much to test the specification as to be used. openkal was
 drawn against systems that share an ancestry; a third implementation on a system
 that shares none of it is what turns "this interface is not Unix's shape" from a
 claim into an observation.
+
+## What 0.23.3 adds (openkal 0.26.2)
+
+**`openkal.secret`, through Credential Manager.** A secret is a generic credential
+of the user's logon (`CredWriteW`, `CredReadW`, `CredDeleteW`, from advapi32, named
+in `port/advapi32.def` for a link without the vendor's libraries), kept on this
+machine (`CRED_PERSIST_LOCAL_MACHINE`) and readable by the user's programs, which
+is the line openkal draws: the secret is the user's, not the program's. Nothing
+shows a dialog.
+
+A credential is identified by its target name alone --- measured on Windows
+Server 2022 and 2025: one target written with another user name replaces the
+first --- so the target is `<service>:<account>`, the spelling gh's keyring
+library writes for the same pair, and the user name is the account. Two pairs
+that join to one target are told apart by the user name: the second is
+`kal_err_exists` to put and has no secret to get or remove. A blob is at most 2560
+bytes (2561 is refused by the system), so a longer secret is `kal_err_no_space`. A
+logon that keeps generic credentials only for itself, or not at all
+(`CredGetSessionTypes`), has no store this interface opens: `kal_err_not_found`.
+`tests/secret_store.cpp` observes the bound, the target, the persistence and the
+two pairs; the conformance suite's `secret` section runs against the runner's own
+store.
 
 ## What 0.23.2 changes
 

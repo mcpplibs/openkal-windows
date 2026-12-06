@@ -1,0 +1,12 @@
+; The user's credential store (openkal.secret, 0.23.3), and nothing else from
+; this library: a generic credential written, read, deleted and released, and
+; what the logon keeps one for (src/secret.cpp).
+;
+; Generated into an import library by build.mcpp; see port/README.md.
+LIBRARY advapi32.dll
+EXPORTS
+CredDeleteW
+CredFree
+CredGetSessionTypes
+CredReadW
+CredWriteW

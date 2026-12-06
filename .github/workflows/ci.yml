@@ -275,8 +275,11 @@ jobs:
           # So the ones this implementation does provide are named, and
           # `space` is absent from the list for the same reason it is absent
           # from the objects.
-          bash .spec/tools/run-conformance.sh openkal-windows . \
-            full,exec,random,terminal,net,datagram,timeout,map,region,prof,debug $extra
+          # `secret` (openkal 0.26.2): the runner's own credential store, which
+          # the suite writes into because OPENKAL_CONFORMANCE_SECRET is set --- a
+          # machine that exists for the run is the store's only user.
+          OPENKAL_CONFORMANCE_SECRET=1 bash .spec/tools/run-conformance.sh openkal-windows . \
+            full,exec,random,terminal,net,datagram,timeout,map,region,prof,debug,secret $extra
 
       # run-conformance.sh above has already pointed the manifest at the
       # specification's working tree and restored it through a trap; this
@@ -501,8 +504,8 @@ jobs:
         env:
           WINEDEBUG: '-all'
         run: |
-          bash .spec/tools/run-conformance.sh openkal-windows . \
-            full,exec,random,terminal,net,datagram,timeout,map,region,prof,debug \
+          OPENKAL_CONFORMANCE_SECRET=1 bash .spec/tools/run-conformance.sh openkal-windows . \
+            full,exec,random,terminal,net,datagram,timeout,map,region,prof,debug,secret \
             --target x86_64-windows-gnu
 
       - name: The exported surface is complete and contains nothing else
