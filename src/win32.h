@@ -681,6 +681,36 @@ OKW_IMPORT DWORD OKW_API RtlNtStatusToDosError(long);
 // this system keeps of a process, whose sixth word is its parent's identifier.
 OKW_IMPORT long  OKW_API NtQueryInformationProcess(HANDLE, int, LPVOID, ULONG, ULONG*);
 
+// ── advapi32: the user's credential store (openkal 0.26.2) ──────────────────
+//
+// A generic credential, written, read, deleted and released, and what the logon
+// keeps one for (src/secret.cpp). The layout is wincred.h's CREDENTIALW, field
+// for field: the system reads it, so a member of the wrong width shifts the
+// rest rather than failing to compile.
+struct CREDENTIALW_ {
+    DWORD    Flags;
+    DWORD    Type;
+    LPWSTR   TargetName;
+    LPWSTR   Comment;
+    FILETIME LastWritten;
+    DWORD    CredentialBlobSize;
+    BYTE*    CredentialBlob;
+    DWORD    Persist;
+    DWORD    AttributeCount;
+    void*    Attributes;
+    LPWSTR   TargetAlias;
+    LPWSTR   UserName;
+};
+OKW_IMPORT BOOL OKW_API CredWriteW(CREDENTIALW_*, DWORD);
+OKW_IMPORT BOOL OKW_API CredReadW(LPCWSTR, DWORD, DWORD, CREDENTIALW_**);
+OKW_IMPORT BOOL OKW_API CredDeleteW(LPCWSTR, DWORD, DWORD);
+OKW_IMPORT void OKW_API CredFree(void*);
+OKW_IMPORT BOOL OKW_API CredGetSessionTypes(DWORD, DWORD*);
+inline constexpr DWORD CRED_TYPE_GENERIC_             = 1;
+inline constexpr DWORD CRED_TYPE_MAXIMUM_             = 7;
+inline constexpr DWORD CRED_PERSIST_LOCAL_MACHINE_    = 2;
+inline constexpr DWORD CRED_MAX_CREDENTIAL_BLOB_SIZE_ = 2560;
+
 }  // extern "C"
 
 // ── reached at run time: what a system of a given version has ───────────────

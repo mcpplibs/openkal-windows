@@ -34,6 +34,11 @@ corresponding mingw import library rather than assumed: `WaitOnAddress` and its
 two neighbours are **not** in `kernel32.dll`, and putting them there would
 produce an import table that fails to bind on the system it names.
 
+`bcrypt.def` and `advapi32.def` were added later, each with the one interface
+that needs it: the random source (`src/random.cpp`), and the user's credential
+store (`src/secret.cpp`, 0.23.3), whose five names the vendor's `advapi32.lib`
+lists under `advapi32.dll`.
+
 ## x86-64 only, and the reason is stated rather than assumed
 
 `llvm-dlltool` is invoked with `-m i386:x86-64`. On the 32-bit ABI these names
