@@ -38,6 +38,11 @@ produce an import table that fails to bind on the system it names.
 that needs it: the random source (`src/random.cpp`), and the user's credential
 store (`src/secret.cpp`, 0.23.3), whose five names the vendor's `advapi32.lib`
 lists under `advapi32.dll`.
+`kernel32.def` gained two names in 0.23.4 for `/etc` (`src/etc.cpp`):
+`GetSystemDirectoryW`, where this system's tables are, and `LoadLibraryExW`, which
+loads iphlpapi and crypt32 from that directory alone when `/etc` is first read.
+Neither of those two libraries is linked: a program that never reads `/etc` never
+maps them.
 
 ## x86-64 only, and the reason is stated rather than assumed
 

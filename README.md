@@ -7,13 +7,51 @@ An implementation of [openkal](https://github.com/mcpplibs/openkal) for Windows.
 openkal = "0.26.2"
 
 [target.'cfg(windows)'.dependencies]
-openkal-windows = "0.23.3"
+openkal-windows = "0.23.4"
 ```
 
 Its purpose is as much to test the specification as to be used. openkal was
 drawn against systems that share an ancestry; a third implementation on a system
 that shares none of it is what turns "this interface is not Unix's shape" from a
 claim into an observation.
+
+## What 0.23.4 adds
+
+**`/etc`, a directory this environment supplies among the preopens**
+(mcpplibs/openkal#73). A C library above openkal reads what it knows of the network
+from files under that name --- musl's resolver `/etc/resolv.conf` and `/etc/hosts`,
+a TLS library its roots from `/etc/ssl/cert.pem` --- and this system keeps none of
+them there. A program in an ok image therefore asked 127.0.0.1 for every name and
+trusted no root: measured on a Windows runner, each request ended after thirty
+seconds with no answer, and the same image reached every host within a second once
+the files were where it looks.
+
+The directory is `%LOCALAPPDATA%\openkal\etc`, the user's, supplied as `/etc` after
+the volumes and `//`, so that no position given before moves. It holds:
+
+| File | Written from |
+|---|---|
+| `resolv.conf` | the name servers of the interfaces that are up (`GetAdaptersAddresses`), by interface metric, at most three, the IPv4 ones alone where there is one; the machine's DNS suffix and the interfaces' as `search` |
+| `hosts` | `drivers\etc\hosts` in the system directory, and `localhost` (`127.0.0.1`, `::1`) where that table does not map it, since this system resolves the name itself |
+| `services` | `drivers\etc\services` in the system directory |
+| `ssl/cert.pem` | the roots this system trusts for a server's authentication --- the user's trusted roots and the machine's third-party roots, less the disallowed --- in PEM |
+
+The first operation that names something beneath `/etc` brings it up to date, and
+so does one five seconds after the last; the roots are exported again when the copy
+is a day old, or at once when `ssl/cert.pem` is deleted. A root this system fetches
+only when a chain needs it is in the bundle once it has been fetched. A file is
+replaced whole, and only when what it would hold differs; a table this system could
+not read leaves its copy as it was. A program that never reads `/etc` pays one
+opening at inception: iphlpapi and crypt32 are loaded, from the system directory
+alone, only when it does. A logon without `LOCALAPPDATA`, or where the directory
+cannot be made, has the table of 0.23.3, and a program started with grants has its
+grants alone, as before.
+
+The specification is unchanged: it leaves the set of preopens and their names to
+the environment (`kal_fs_preopen`). `tests/etc_is_written_from_the_system.cpp`
+starts copies of itself with `LOCALAPPDATA` naming a directory of the test's, and
+observes the four files, that a second copy rewrites none of them, and that a copy
+without the variable has no `/etc`.
 
 ## What 0.23.3 adds (openkal 0.26.2)
 
