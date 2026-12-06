@@ -135,15 +135,18 @@ void release(CREDENTIALW_* c) {
 constexpr int      kSlots = 16;
 constexpr unsigned kIndexBits = 5;
 
-struct slot { unsigned generation; unsigned open; };
+// Words of every context (win.h's okw::atomic, which each compiler spells as
+// its own instructions). A slot is taken by exchanging one into `open': the
+// context that found zero there has it.
+struct slot { volatile long long generation; volatile long long open; };
 slot g_slots[kSlots];
 
 bool live(kal_secret_store s) {
     const kal_uintptr index = s.h & ((kal_uintptr{1} << kIndexBits) - 1u);
     if (index == 0 || index > kSlots) return false;
-    const slot& sl = g_slots[index - 1];
-    return __atomic_load_n(&sl.open, __ATOMIC_ACQUIRE) == 1 &&
-           static_cast<kal_uintptr>(__atomic_load_n(&sl.generation, __ATOMIC_ACQUIRE)) == (s.h >> kIndexBits);
+    slot& sl = g_slots[index - 1];
+    return okw::atomic::load(&sl.open) == 1 &&
+           static_cast<kal_uintptr>(okw::atomic::load(&sl.generation)) == (s.h >> kIndexBits);
 }
 
 }  // namespace
@@ -158,9 +161,8 @@ int kal_secret_open(kal_secret_store* out) {
     if (!CredGetSessionTypes(kTypes, persist)) return translate(GetLastError());
     if (persist[kGeneric] < kPersistLocal) return kal_err_not_found;
     for (int k = 0; k < kSlots; ++k) {
-        unsigned expected = 0;
-        if (__atomic_compare_exchange_n(&g_slots[k].open, &expected, 1u, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
-            const unsigned g = __atomic_load_n(&g_slots[k].generation, __ATOMIC_ACQUIRE);
+        if (okw::atomic::exchange(&g_slots[k].open, 1) == 0) {
+            const long long g = okw::atomic::load(&g_slots[k].generation);
             out->h = (static_cast<kal_uintptr>(g) << kIndexBits) | static_cast<kal_uintptr>(k + 1);
             return kal_ok;
         }
@@ -171,8 +173,8 @@ int kal_secret_open(kal_secret_store* out) {
 void kal_secret_close(kal_secret_store s) {
     if (!live(s)) return;
     slot& sl = g_slots[(s.h & ((kal_uintptr{1} << kIndexBits) - 1u)) - 1];
-    __atomic_add_fetch(&sl.generation, 1u, __ATOMIC_ACQ_REL);
-    __atomic_store_n(&sl.open, 0u, __ATOMIC_RELEASE);
+    okw::atomic::fetch_add(&sl.generation, 1);
+    okw::atomic::store(&sl.open, 0);
 }
 
 int kal_secret_put(kal_secret_store s, const char* service, kal_uintptr sn, const char* account, kal_uintptr an,
