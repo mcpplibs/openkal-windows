@@ -1,4 +1,4 @@
-// What openkal-windows 0.24 does for openkal 0.27.
+// What openkal-windows 0.23.5 does for openkal 0.26.3.
 //
 // A UNIT IN THE TERMINAL'S FOREGROUND (clause 7.20): a console has no foreground
 // group, so the flag asks for nothing but its unit and the operation answers only

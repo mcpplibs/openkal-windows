@@ -1,7 +1,7 @@
 [package]
 namespace   = "mcpplibs"
 name        = "openkal-windows"
-version     = "0.24.0"
+version     = "0.23.5"
 description = "An implementation of openkal for Windows, written on the Win32 interfaces and the object manager beneath them, using no C runtime symbol."
 license     = "Apache-2.0"
 
@@ -67,7 +67,7 @@ provides-interfaces = [
 ]
 
 [dependencies]
-# The specification's 0.27 from its split branch until it is released.
+# The specification's 0.26.3 from its split branch until it is released.
 openkal = { git = "https://github.com/mcpplibs/openkal.git", branch = "eco/split" }
 
 # The package contributes definitions and no modules. The interface it
@@ -161,7 +161,7 @@ standalone = { defines = ["OKW_STANDALONE"] }
 # copy does as a `child'.
 [dev-dependencies]
 mcpplibs.mtest = "0.5.2"
-# mtest reaches mcpplibs.os, whose release admits openkal below 0.27.
+# mtest reaches mcpplibs.os, whose split branch carries the wrappers of openkal 0.26.3.
 mcpplibs.os = { git = "https://github.com/mcpplibs/os.git", branch = "eco/split" }
 
 # THE TESTS ON THE GNU ABI WITH GCC, which CI runs under this profile. GCC on PE

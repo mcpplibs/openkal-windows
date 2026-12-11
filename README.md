@@ -4,10 +4,10 @@ An implementation of [openkal](https://github.com/mcpplibs/openkal) for Windows.
 
 ```toml
 [dependencies]
-openkal = "0.27.0"
+openkal = "0.26.3"
 
 [target.'cfg(windows)'.dependencies]
-openkal-windows = "0.24.0"
+openkal-windows = "0.23.5"
 ```
 
 Its purpose is as much to test the specification as to be used. openkal was
@@ -16,7 +16,7 @@ that shares none of it is what turns "this interface is not Unix's shape" from a
 claim into an observation.
 
 
-## What 0.24 adds (openkal 0.27)
+## What 0.23.5 adds (openkal 0.26.3)
 
 **A unit in the terminal's foreground.** A console has no foreground group: every
 program attached to it reads and writes it. `KAL_SPAWN_FOREGROUND` therefore asks for

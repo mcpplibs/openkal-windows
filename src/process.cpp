@@ -761,7 +761,7 @@ int kal_process_spawn(const kal_spawn* how,
     if ((how->flags & ~(KAL_SPAWN_BOUND_LIFETIME | KAL_SPAWN_ONE_STRING | nulls | preferences
                         | KAL_SPAWN_FOREGROUND | KAL_SPAWN_NO_TERMINAL)) != 0)
         return kal_err_not_supported;
-    // THE TERMINAL'S FOREGROUND AND NONE AT ALL (0.27, clauses 7.20 and 7.21).
+    // THE TERMINAL'S FOREGROUND AND NONE AT ALL (0.26.3, clauses 7.20 and 7.21).
     // A console has no foreground group: a unit given the foreground may use it
     // already, so the flag asks for nothing here but its unit. Without a
     // controlling terminal is a start detached from the console; a console
@@ -1172,7 +1172,7 @@ int kal_process_end_as_requested(void) {
 // This program itself joins or forms a unit. NATURAL HERE TOO, and by the
 // route this environment already offers: a job object is created before it has
 // members, so the caller simply becomes its first one.
-// THE TERMINAL'S FOREGROUND (openkal 0.27, clause 7.20). A console has no
+// THE TERMINAL'S FOREGROUND (openkal 0.26.3, clause 7.20). A console has no
 // foreground group: every program attached to it reads and writes it, so what
 // the operation promises --- the unit may use the terminal --- holds without an
 // act. It still answers only for a terminal.
@@ -1450,8 +1450,8 @@ kal_uintptr kal_process_props(void) { return (observable_units() ? KAL_PROCESS_P
   | KAL_PROCESS_PROP_OPEN_ID
   | KAL_PROCESS_PROP_ONE_STRING     // 0.17.1: a program here receives one string
   | KAL_PROCESS_PROP_NULL_STREAMS    // 0.22: `NUL' at a position
-  | KAL_PROCESS_PROP_FOREGROUND      // 0.27: a console has no foreground to give
-  | KAL_PROCESS_PROP_NO_TERMINAL     // 0.27: detached from the console
+  | KAL_PROCESS_PROP_FOREGROUND      // 0.26.3: a console has no foreground to give
+  | KAL_PROCESS_PROP_NO_TERMINAL     // 0.26.3: detached from the console
   | KAL_PROCESS_PROP_GRANT_DIR; }    // 0.23: a grant is an inherited handle
 
 }
