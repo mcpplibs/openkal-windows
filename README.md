@@ -4,16 +4,43 @@ An implementation of [openkal](https://github.com/mcpplibs/openkal) for Windows.
 
 ```toml
 [dependencies]
-openkal = "0.26.2"
+openkal = "0.26.3"
 
 [target.'cfg(windows)'.dependencies]
-openkal-windows = "0.23.4"
+openkal-windows = "0.23.5"
 ```
 
 Its purpose is as much to test the specification as to be used. openkal was
 drawn against systems that share an ancestry; a third implementation on a system
 that shares none of it is what turns "this interface is not Unix's shape" from a
 claim into an observation.
+
+
+## What 0.23.5 adds (openkal 0.26.3)
+
+**A unit in the terminal's foreground.** A console has no foreground group: every
+program attached to it reads and writes it. `KAL_SPAWN_FOREGROUND` therefore asks for
+nothing here but the unit it needs, and `kal_process_job_foreground` answers only
+whether it was given a console (clause 7.20). **A program without a controlling
+terminal.** `KAL_SPAWN_NO_TERMINAL` starts the program detached from the console
+(`DETACHED_PROCESS`); a console handle among its streams, a foreground beside it and a
+unit that exists are refused, as on every system (clause 7.21).
+
+**A channel that carries handles** (`openkal.channel`, clause 7.22). A pair of
+message-mode pipes: a message is one write, read as one message, the header first
+and the caller's bytes straight after it. A handle is taken out of the sender rather
+than put into the receiver, because a pipe names the process that opened its far end
+and that is the opener still after the end was handed to a started program: the
+sender keeps a copy of each handle and names itself in the message, and the receiver
+duplicates each copy out of it with `DUPLICATE_CLOSE_SOURCE`. A read of no bytes
+waits for the next message without taking it, and `PeekNamedPipe` measures it, so a
+message that does not fit stays. **`KAL_PROCESS_PROP_UNIT_HELD` is claimed**: a unit
+is a job, and no breakaway is ever allowed from one. Observed across a start in
+`tests/openkal_0_27.cpp`. **Reached by a name** (`kal_channel_listen_at`,
+`kal_channel_accept`, `kal_channel_connect_at`): a message-mode pipe of the
+listener's own with a random name, written into the file at the name, so reaching
+the directory is what lets a program open it; a connector has its end at once, and
+one never accepted reports the close when the listener closes or its program ends.
 
 ## What 0.23.4 adds
 

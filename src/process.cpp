@@ -758,8 +758,31 @@ int kal_process_spawn(const kal_spawn* how,
     // KAL_SPAWN_CONFINE is not among them: this system holds a program to
     // directories only by changing who may reach them for everyone (a
     // security descriptor of each file), which a start does not get to do.
-    if ((how->flags & ~(KAL_SPAWN_BOUND_LIFETIME | KAL_SPAWN_ONE_STRING | nulls | preferences)) != 0)
+    if ((how->flags & ~(KAL_SPAWN_BOUND_LIFETIME | KAL_SPAWN_ONE_STRING | nulls | preferences
+                        | KAL_SPAWN_FOREGROUND | KAL_SPAWN_NO_TERMINAL)) != 0)
         return kal_err_not_supported;
+    // THE TERMINAL'S FOREGROUND AND NONE AT ALL (0.26.3, clauses 7.20 and 7.21).
+    // A console has no foreground group: a unit given the foreground may use it
+    // already, so the flag asks for nothing here but its unit. Without a
+    // controlling terminal is a start detached from the console; a console
+    // handle among its streams could not be used by such a program, and is
+    // refused, as the other refusals are, on every system alike.
+    const bool no_terminal = (how->flags & KAL_SPAWN_NO_TERMINAL) != 0;
+    if ((how->flags & KAL_SPAWN_FOREGROUND) && how->job == nullptr) return kal_err_invalid;
+    if (no_terminal) {
+        if (how->flags & KAL_SPAWN_FOREGROUND) return kal_err_invalid;
+        if (how->job != nullptr && how->job->h != 0) return kal_err_invalid;
+        const kal_uintptr null_at[3] = { KAL_SPAWN_NULL_IN, KAL_SPAWN_NULL_OUT, KAL_SPAWN_NULL_ERR };
+        const kal_uintptr given[3] = { streams ? streams->in.h : 0, streams ? streams->out.h : 0,
+                                       streams ? streams->err.h : 0 };
+        const DWORD standard[3] = { STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE };
+        for (int i = 0; i < 3; ++i) {
+            if (how->flags & null_at[i]) continue;
+            void* h = given[i] ? reinterpret_cast<void*>(given[i]) : GetStdHandle(standard[i]);
+            DWORD mode = 0;
+            if (h != nullptr && GetConsoleMode(h, &mode)) return kal_err_invalid;
+        }
+    }
     const kal_uintptr preference = how->flags & preferences;
     if (preference & (preference - 1)) return kal_err_invalid;
     // THE GRANTS (0.23): each a directory this program holds, and a name that
@@ -943,7 +966,8 @@ int kal_process_spawn(const kal_spawn* how,
         attribute_list attrs;
         // SUSPENDED WHEN IT IS TO BE PLACED, so that nothing it starts can
         // escape the job before the job holds it.
-        DWORD creation = CREATE_UNICODE_ENVIRONMENT | (bound || unit ? 0x4u /* CREATE_SUSPENDED */ : 0u);
+        DWORD creation = CREATE_UNICODE_ENVIRONMENT | (bound || unit ? 0x4u /* CREATE_SUSPENDED */ : 0u)
+                       | (no_terminal ? 0x8u /* DETACHED_PROCESS */ : 0u);
         BOOL  inherit_handles = FALSE;
         if (window.count > 0 && attrs.build(window)) {
             startup.cb = sizeof(STARTUPINFOEXW);
@@ -1148,6 +1172,16 @@ int kal_process_end_as_requested(void) {
 // This program itself joins or forms a unit. NATURAL HERE TOO, and by the
 // route this environment already offers: a job object is created before it has
 // members, so the caller simply becomes its first one.
+// THE TERMINAL'S FOREGROUND (openkal 0.26.3, clause 7.20). A console has no
+// foreground group: every program attached to it reads and writes it, so what
+// the operation promises --- the unit may use the terminal --- holds without an
+// act. It still answers only for a terminal.
+int kal_process_job_foreground(kal_stream terminal, const kal_job*) {
+    DWORD mode = 0;
+    if (!GetConsoleMode(reinterpret_cast<void*>(terminal.h), &mode)) return kal_err_invalid;
+    return kal_ok;
+}
+
 int kal_process_job_enter(kal_job* j) {
     if (j == nullptr) return kal_err_invalid;
     HANDLE unit = nullptr;
@@ -1416,6 +1450,9 @@ kal_uintptr kal_process_props(void) { return (observable_units() ? KAL_PROCESS_P
   | KAL_PROCESS_PROP_OPEN_ID
   | KAL_PROCESS_PROP_ONE_STRING     // 0.17.1: a program here receives one string
   | KAL_PROCESS_PROP_NULL_STREAMS    // 0.22: `NUL' at a position
+  | KAL_PROCESS_PROP_FOREGROUND      // 0.26.3: a console has no foreground to give
+  | KAL_PROCESS_PROP_NO_TERMINAL     // 0.26.3: detached from the console
+  | KAL_PROCESS_PROP_UNIT_HELD       // 0.26.3: a job is never left (no breakaway is allowed)
   | KAL_PROCESS_PROP_GRANT_DIR; }    // 0.23: a grant is an inherited handle
 
 }

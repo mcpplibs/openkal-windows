@@ -9,11 +9,13 @@ AddVectoredExceptionHandler
 AssignProcessToJobObject
 CancelIoEx
 CloseHandle
+ConnectNamedPipe
 CreateEventW
 CreateFileMappingW
 CreateFileW
 CreateIoCompletionPort
 CreateJobObjectW
+CreateNamedPipeW
 CreatePipe
 CreateProcessW
 CreateSymbolicLinkW
@@ -47,6 +49,7 @@ GetLogicalDriveStringsW
 GetLogicalDrives
 GetLogicalProcessorInformationEx
 GetModuleFileNameW
+GetNamedPipeInfo
 GetOverlappedResult
 GetProcAddress
 GetProcessAffinityMask
@@ -93,6 +96,7 @@ SetFilePointerEx
 SetHandleInformation
 SetInformationJobObject
 SetLastError
+SetNamedPipeHandleState
 SetThreadPriority
 SetUnhandledExceptionFilter
 SetWaitableTimer
@@ -111,6 +115,7 @@ VirtualFree
 VirtualProtect
 VirtualQuery
 WaitForSingleObject
+WaitNamedPipeW
 WideCharToMultiByte
 WriteConsoleW
 WriteFile

@@ -312,6 +312,25 @@ OKW_IMPORT BOOL   OKW_API CreatePipe(HANDLE*, HANDLE*, SECURITY_ATTRIBUTES*, DWO
 // enquiry on this system that is not `WSAPoll'. src/timeout.cpp says why both
 // are needed.
 OKW_IMPORT BOOL   OKW_API PeekNamedPipe(HANDLE, LPVOID, DWORD, DWORD*, DWORD*, DWORD*);
+// openkal.channel (0.23.5, openkal 0.26.3): a pair of message-mode pipes.
+OKW_IMPORT HANDLE OKW_API CreateNamedPipeW(LPCWSTR, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD,
+                                           SECURITY_ATTRIBUTES*);
+OKW_IMPORT BOOL   OKW_API SetNamedPipeHandleState(HANDLE, DWORD*, DWORD*, DWORD*);
+OKW_IMPORT BOOL   OKW_API GetNamedPipeInfo(HANDLE, DWORD*, DWORD*, DWORD*, DWORD*);
+// A channel reached by a name (0.23.5, openkal 0.26.3): the instance a listener
+// waits on, and a connector that waits for one.
+OKW_IMPORT BOOL   OKW_API ConnectNamedPipe(HANDLE, OVERLAPPED*);
+OKW_IMPORT BOOL   OKW_API WaitNamedPipeW(LPCWSTR, DWORD);
+inline constexpr DWORD PIPE_UNLIMITED_INSTANCES      = 255u;
+inline constexpr DWORD NMPWAIT_WAIT_FOREVER          = 0xffffffffu;
+inline constexpr DWORD ERROR_PIPE_CONNECTED          = 535u;
+inline constexpr DWORD ERROR_PIPE_BUSY               = 231u;
+inline constexpr DWORD PIPE_ACCESS_DUPLEX            = 0x00000003u;
+inline constexpr DWORD FILE_FLAG_FIRST_PIPE_INSTANCE = 0x00080000u;
+inline constexpr DWORD PIPE_TYPE_MESSAGE             = 0x00000004u;
+inline constexpr DWORD PIPE_READMODE_MESSAGE         = 0x00000002u;
+inline constexpr DWORD PIPE_REJECT_REMOTE_CLIENTS    = 0x00000008u;
+inline constexpr DWORD PIPE_SERVER_END               = 0x00000001u;
 OKW_IMPORT BOOL   OKW_API GetConsoleMode(HANDLE, DWORD*);
 OKW_IMPORT BOOL   OKW_API SetConsoleMode(HANDLE, DWORD);
 
@@ -597,6 +616,8 @@ OKW_IMPORT BOOL   OKW_API GetQueuedCompletionStatus(HANDLE, DWORD*, unsigned lon
 // the one start, and named in the start's explicit list (kal_process_spawn).
 OKW_IMPORT BOOL   OKW_API DuplicateHandle(HANDLE, HANDLE, HANDLE, HANDLE*, DWORD, BOOL, DWORD);
 inline constexpr DWORD DUPLICATE_SAME_ACCESS = 0x2u;
+inline constexpr DWORD DUPLICATE_CLOSE_SOURCE = 0x1u;
+inline constexpr DWORD PROCESS_DUP_HANDLE     = 0x0040u;
 
 // What the machine has, and what it can give now (kal_memory_info).
 struct MEMORYSTATUSEX_ {
