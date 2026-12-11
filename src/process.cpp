@@ -1452,6 +1452,7 @@ kal_uintptr kal_process_props(void) { return (observable_units() ? KAL_PROCESS_P
   | KAL_PROCESS_PROP_NULL_STREAMS    // 0.22: `NUL' at a position
   | KAL_PROCESS_PROP_FOREGROUND      // 0.26.3: a console has no foreground to give
   | KAL_PROCESS_PROP_NO_TERMINAL     // 0.26.3: detached from the console
+  | KAL_PROCESS_PROP_UNIT_HELD       // 0.26.3: a job is never left (no breakaway is allowed)
   | KAL_PROCESS_PROP_GRANT_DIR; }    // 0.23: a grant is an inherited handle
 
 }

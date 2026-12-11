@@ -26,6 +26,18 @@ terminal.** `KAL_SPAWN_NO_TERMINAL` starts the program detached from the console
 (`DETACHED_PROCESS`); a console handle among its streams, a foreground beside it and a
 unit that exists are refused, as on every system (clause 7.21).
 
+**A channel that carries handles** (`openkal.channel`, clause 7.22). A pair of
+message-mode pipes: a message is one write, read as one message, the header first
+and the caller's bytes straight after it. A handle is taken out of the sender rather
+than put into the receiver, because a pipe names the process that opened its far end
+and that is the opener still after the end was handed to a started program: the
+sender keeps a copy of each handle and names itself in the message, and the receiver
+duplicates each copy out of it with `DUPLICATE_CLOSE_SOURCE`. A read of no bytes
+waits for the next message without taking it, and `PeekNamedPipe` measures it, so a
+message that does not fit stays. **`KAL_PROCESS_PROP_UNIT_HELD` is claimed**: a unit
+is a job, and no breakaway is ever allowed from one. Observed across a start in
+`tests/openkal_0_27.cpp`.
+
 ## What 0.23.4 adds
 
 **`/etc`, a directory this environment supplies among the preopens**
