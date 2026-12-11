@@ -285,7 +285,10 @@ jobs:
       # specification's working tree and restored it through a trap; this
       # package's own tests want the same working tree, so the substitution is
       # repeated here rather than assumed to still hold.
+      # Run, and reported, even when the suite above found an observation that
+      # did not hold: the package's own tests say what the suite cannot.
       - name: Point at the specification's working tree
+        if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
           subst() {   # subst <file> <relative-path-to-the-specification>
@@ -302,6 +305,7 @@ jobs:
       # test proves it directly rather than by inference from the conformance
       # suite, which has no vocabulary for a handle outside openkal's own.
       - name: This package's own tests
+        if: ${{ !cancelled() }}
         run: |
           extra=''
           [ -n '${{ matrix.target }}' ] && extra='--target ${{ matrix.target }}'
