@@ -14,6 +14,7 @@ CreateFileMappingW
 CreateFileW
 CreateIoCompletionPort
 CreateJobObjectW
+CreateNamedPipeW
 CreatePipe
 CreateProcessW
 CreateSymbolicLinkW
@@ -47,6 +48,7 @@ GetLogicalDriveStringsW
 GetLogicalDrives
 GetLogicalProcessorInformationEx
 GetModuleFileNameW
+GetNamedPipeInfo
 GetOverlappedResult
 GetProcAddress
 GetProcessAffinityMask
@@ -93,6 +95,7 @@ SetFilePointerEx
 SetHandleInformation
 SetInformationJobObject
 SetLastError
+SetNamedPipeHandleState
 SetThreadPriority
 SetUnhandledExceptionFilter
 SetWaitableTimer
