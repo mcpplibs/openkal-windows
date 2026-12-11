@@ -36,7 +36,11 @@ duplicates each copy out of it with `DUPLICATE_CLOSE_SOURCE`. A read of no bytes
 waits for the next message without taking it, and `PeekNamedPipe` measures it, so a
 message that does not fit stays. **`KAL_PROCESS_PROP_UNIT_HELD` is claimed**: a unit
 is a job, and no breakaway is ever allowed from one. Observed across a start in
-`tests/openkal_0_27.cpp`.
+`tests/openkal_0_27.cpp`. **Reached by a name** (`kal_channel_listen_at`,
+`kal_channel_accept`, `kal_channel_connect_at`): a message-mode pipe of the
+listener's own with a random name, written into the file at the name, so reaching
+the directory is what lets a program open it; a connector has its end at once, and
+one never accepted reports the close when the listener closes or its program ends.
 
 ## What 0.23.4 adds
 
