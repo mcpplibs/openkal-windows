@@ -4,16 +4,27 @@ An implementation of [openkal](https://github.com/mcpplibs/openkal) for Windows.
 
 ```toml
 [dependencies]
-openkal = "0.26.2"
+openkal = "0.27.0"
 
 [target.'cfg(windows)'.dependencies]
-openkal-windows = "0.23.4"
+openkal-windows = "0.24.0"
 ```
 
 Its purpose is as much to test the specification as to be used. openkal was
 drawn against systems that share an ancestry; a third implementation on a system
 that shares none of it is what turns "this interface is not Unix's shape" from a
 claim into an observation.
+
+
+## What 0.24 adds (openkal 0.27)
+
+**A unit in the terminal's foreground.** A console has no foreground group: every
+program attached to it reads and writes it. `KAL_SPAWN_FOREGROUND` therefore asks for
+nothing here but the unit it needs, and `kal_process_job_foreground` answers only
+whether it was given a console (clause 7.20). **A program without a controlling
+terminal.** `KAL_SPAWN_NO_TERMINAL` starts the program detached from the console
+(`DETACHED_PROCESS`); a console handle among its streams, a foreground beside it and a
+unit that exists are refused, as on every system (clause 7.21).
 
 ## What 0.23.4 adds
 
