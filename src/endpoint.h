@@ -101,6 +101,8 @@ struct network_calls {
     // Version 0.13: the overlapped forms, for a datagram's send and receive.
     pfn_WSASendTo       send_to_ov;
     pfn_WSARecvFrom     recv_from_ov;
+    // openkal 0.26.3: the peer of a local socket, which a channel's rendezvous names.
+    pfn_WSAIoctl        ioctl;
 };
 
 inline network_calls& net_calls() {
@@ -137,6 +139,7 @@ inline bool ensure_network() {
     c.poll       = reinterpret_cast<pfn_WSAPoll>(at("WSAPoll"));
     c.send_to_ov   = reinterpret_cast<pfn_WSASendTo>(at("WSASendTo"));
     c.recv_from_ov = reinterpret_cast<pfn_WSARecvFrom>(at("WSARecvFrom"));
+    c.ioctl        = reinterpret_cast<pfn_WSAIoctl>(at("WSAIoctl"));
 
     // EVERY ONE OF THEM, OR NONE. A table with one null entry is worse than
     // no table: the operations that resolved would work and the one that did
@@ -145,7 +148,7 @@ inline bool ensure_network() {
     if (!start || !c.last_error || !c.socket || !c.close || !c.bind ||
         !c.listen || !c.accept || !c.connect || !c.shutdown || !c.sockname ||
         !c.peername || !c.send_to || !c.recv_from || !c.poll ||
-        !c.send_to_ov || !c.recv_from_ov) {
+        !c.send_to_ov || !c.recv_from_ov || !c.ioctl) {
         c.ready = -1;
         return false;
     }

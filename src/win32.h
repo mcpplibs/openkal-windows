@@ -854,6 +854,8 @@ using pfn_getpeername     = int    (OKW_API*)(SOCKET, void*, int*);
 using pfn_sendto          = int    (OKW_API*)(SOCKET, const char*, int, int, const void*, int);
 using pfn_recvfrom        = int    (OKW_API*)(SOCKET, char*, int, int, void*, int*);
 using pfn_WSAPoll         = int    (OKW_API*)(WSAPOLLFD_*, ULONG, int);
+// The socket's own controls: a local socket's peer process (SIO_AF_UNIX_GETPEERPID).
+using pfn_WSAIoctl        = int    (OKW_API*)(SOCKET, DWORD, void*, DWORD, void*, DWORD, DWORD*, OVERLAPPED*, LPVOID);
 // Version 0.13: the overlapped forms, so that a datagram socket's send and
 // receive transfer through their own OVERLAPPED rather than the one completion
 // event a synchronous handle's `sendto'/`recvfrom' would contend upon.

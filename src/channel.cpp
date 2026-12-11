@@ -22,8 +22,11 @@
 // its header are then read with PeekNamedPipe, which takes nothing.
 #include "win.h"
 #include "handle.h"
+#include "endpoint.h"
 #include <openkal/channel.h>
 #include <openkal/memory.h>
+#include <openkal/net.h>
+#include <openkal/stream.h>
 
 namespace {
 
@@ -239,5 +242,109 @@ int kal_channel_adopt(kal_stream s, kal_channel* out) {
     *out = kal_channel{ okw::pack(h) };
     return kal_ok;
 }
+
+// A CHANNEL REACHED BY A NAME. A local socket here carries no handle, so the
+// name is a rendezvous of `kal_net_listen_at''s (net.cpp) over which the
+// connector conveys one end of a pair it made, by the rule a message's handles
+// follow: it keeps that end, and the acceptor takes it out with
+// DUPLICATE_CLOSE_SOURCE. The connector is named by what the socket reports of
+// its peer (SIO_AF_UNIX_GETPEERPID), never by what it says, and the acceptor
+// checks that the process it opened was created when the connector says it was
+// --- a number the system gave to another process since is refused, and nothing
+// of that process is touched. The connector's end of the pair is its channel at
+// once, so it may send before it is accepted.
+//
+//     <handle: u64> <the connector's creation time: u64>
+
+}  // extern "C"
+
+namespace {
+
+constexpr DWORD kSioAfUnixGetPeerPid = 0x58000100;   // _WSAIOR(IOC_VENDOR, 256)
+
+kal_u64 created(HANDLE process) {
+    FILETIME c{}, e{}, k{}, u{};
+    if (!GetProcessTimes(process, &c, &e, &k, &u)) return 0;
+    return (static_cast<kal_u64>(c.dwHighDateTime) << 32) | c.dwLowDateTime;
+}
+
+bool exactly(kal_stream s, void* buf, kal_uintptr n, bool write) {
+    auto* p = static_cast<unsigned char*>(buf);
+    kal_uintptr done = 0;
+    while (done < n) {
+        const kal_intptr r = write ? kal_stream_write(s, p + done, n - done) : kal_stream_read(s, p + done, n - done);
+        if (r <= 0) return false;
+        done += static_cast<kal_uintptr>(r);
+    }
+    return true;
+}
+
+}  // namespace
+
+extern "C" {
+
+int kal_channel_listen_at(kal_dir base, const char* name, kal_uintptr len, kal_channel_listener* out) {
+    if (out == nullptr) return kal_err_invalid;
+    kal_net_listener l{};
+    const int rc = kal_net_listen_at(base, name, len, &l);
+    if (rc == kal_ok) out->h = l.h;
+    return rc;
+}
+
+int kal_channel_accept(kal_channel_listener l, kal_channel* out) {
+    if (out == nullptr) return kal_err_invalid;
+    auto* n = okw::net_or_null();
+    if (n == nullptr) return kal_err_io;
+    for (;;) {
+        kal_net_conn conn{};
+        if (const int rc = kal_net_accept(kal_net_listener{ l.h }, &conn); rc != kal_ok) return rc;
+        unsigned char said[16];
+        DWORD pid = 0, got = 0;
+        const bool heard = exactly(kal_net_stream(conn), said, sizeof said, false);
+        const bool named = n->ioctl(okw::unpack_socket(conn.h), kSioAfUnixGetPeerPid, nullptr, 0, &pid, sizeof pid,
+                                    &got, nullptr, nullptr) == 0 && got == sizeof pid && pid != 0;
+        kal_net_close(conn);
+        if (!heard || !named) continue;   // a connector that said nothing usable: the next one
+        HANDLE connector = OpenProcess(PROCESS_DUP_HANDLE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+        if (connector == nullptr) continue;
+        HANDLE mine = nullptr;
+        const bool same = created(connector) == get_u64(said + 8);
+        const bool taken = same
+            && DuplicateHandle(connector, reinterpret_cast<HANDLE>(get_u64(said)), GetCurrentProcess(), &mine, 0, FALSE,
+                               DUPLICATE_SAME_ACCESS | DUPLICATE_CLOSE_SOURCE);
+        CloseHandle(connector);
+        if (!taken) continue;
+        if (!is_channel(mine)) { CloseHandle(mine); continue; }
+        *out = kal_channel{ okw::pack(mine) };
+        return kal_ok;
+    }
+}
+
+int kal_channel_connect_at(kal_dir base, const char* name, kal_uintptr len, kal_channel* out) {
+    if (out == nullptr) return kal_err_invalid;
+    kal_net_conn conn{};
+    if (const int rc = kal_net_connect_at(base, name, len, &conn); rc != kal_ok) return rc;
+    kal_channel mine{}, theirs{};
+    if (const int rc = kal_channel_pair(&mine, &theirs); rc != kal_ok) {
+        kal_net_close(conn);
+        return rc;
+    }
+    unsigned char say[16];
+    put_u64(say, reinterpret_cast<kal_u64>(okw::unpack(theirs.h)));
+    put_u64(say + 8, created(GetCurrentProcess()));
+    const bool said = exactly(kal_net_stream(conn), say, sizeof say, true);
+    kal_net_close(conn);
+    if (!said) {
+        kal_channel_close(theirs);
+        kal_channel_close(mine);
+        return kal_err_io;
+    }
+    // `theirs' stays open here, without its word, until the acceptor takes it out.
+    okw::retire(theirs.h);
+    *out = mine;
+    return kal_ok;
+}
+
+void kal_channel_listener_close(kal_channel_listener l) { kal_net_close_listener(kal_net_listener{ l.h }); }
 
 }  // extern "C"

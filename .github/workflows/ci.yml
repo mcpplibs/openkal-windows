@@ -505,7 +505,7 @@ jobs:
           WINEDEBUG: '-all'
         run: |
           OPENKAL_CONFORMANCE_SECRET=1 bash .spec/tools/run-conformance.sh openkal-windows . \
-            full,exec,random,terminal,net,datagram,timeout,map,region,prof,debug,secret,foreground \
+            full,exec,random,terminal,net,datagram,timeout,map,region,prof,debug,secret,foreground,channel \
             --target x86_64-windows-gnu
 
       - name: The exported surface is complete and contains nothing else
