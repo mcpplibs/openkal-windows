@@ -317,6 +317,14 @@ OKW_IMPORT HANDLE OKW_API CreateNamedPipeW(LPCWSTR, DWORD, DWORD, DWORD, DWORD, 
                                            SECURITY_ATTRIBUTES*);
 OKW_IMPORT BOOL   OKW_API SetNamedPipeHandleState(HANDLE, DWORD*, DWORD*, DWORD*);
 OKW_IMPORT BOOL   OKW_API GetNamedPipeInfo(HANDLE, DWORD*, DWORD*, DWORD*, DWORD*);
+// A channel reached by a name (0.23.5, openkal 0.26.3): the instance a listener
+// waits on, and a connector that waits for one.
+OKW_IMPORT BOOL   OKW_API ConnectNamedPipe(HANDLE, OVERLAPPED*);
+OKW_IMPORT BOOL   OKW_API WaitNamedPipeW(LPCWSTR, DWORD);
+inline constexpr DWORD PIPE_UNLIMITED_INSTANCES      = 255u;
+inline constexpr DWORD NMPWAIT_WAIT_FOREVER          = 0xffffffffu;
+inline constexpr DWORD ERROR_PIPE_CONNECTED          = 535u;
+inline constexpr DWORD ERROR_PIPE_BUSY               = 231u;
 inline constexpr DWORD PIPE_ACCESS_DUPLEX            = 0x00000003u;
 inline constexpr DWORD FILE_FLAG_FIRST_PIPE_INSTANCE = 0x00080000u;
 inline constexpr DWORD PIPE_TYPE_MESSAGE             = 0x00000004u;
@@ -854,8 +862,6 @@ using pfn_getpeername     = int    (OKW_API*)(SOCKET, void*, int*);
 using pfn_sendto          = int    (OKW_API*)(SOCKET, const char*, int, int, const void*, int);
 using pfn_recvfrom        = int    (OKW_API*)(SOCKET, char*, int, int, void*, int*);
 using pfn_WSAPoll         = int    (OKW_API*)(WSAPOLLFD_*, ULONG, int);
-// The socket's own controls: a local socket's peer process (SIO_AF_UNIX_GETPEERPID).
-using pfn_WSAIoctl        = int    (OKW_API*)(SOCKET, DWORD, void*, DWORD, void*, DWORD, DWORD*, OVERLAPPED*, LPVOID);
 // Version 0.13: the overlapped forms, so that a datagram socket's send and
 // receive transfer through their own OVERLAPPED rather than the one completion
 // event a synchronous handle's `sendto'/`recvfrom' would contend upon.

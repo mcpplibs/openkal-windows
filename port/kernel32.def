@@ -9,6 +9,7 @@ AddVectoredExceptionHandler
 AssignProcessToJobObject
 CancelIoEx
 CloseHandle
+ConnectNamedPipe
 CreateEventW
 CreateFileMappingW
 CreateFileW
@@ -114,6 +115,7 @@ VirtualFree
 VirtualProtect
 VirtualQuery
 WaitForSingleObject
+WaitNamedPipeW
 WideCharToMultiByte
 WriteConsoleW
 WriteFile

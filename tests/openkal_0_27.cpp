@@ -93,8 +93,8 @@ child channel_echo{"channel-echo", [](std::vector<std::string>) {
     return 0;
 }};
 
-// A channel reached by a name, each step's answer printed: the system's own
-// local sockets and the handshake over them (openkal 0.26.3).
+// A channel reached by a name (openkal 0.26.3): a pipe of the listener's own,
+// named in the file at the name; a connector sends before it is accepted.
 UTest channel_rendezvous_test{"channel_rendezvous", [] {
     kal_dir here{};
     kal_uintptr used = 0;
@@ -108,22 +108,17 @@ UTest channel_rendezvous_test{"channel_rendezvous", [] {
     kal_fs_remove(here, name, len);
     kal_channel_listener l{};
     const int lr = kal_channel_listen_at(here, name, len, &l);
-    std::printf("  listen_at %d\n", lr);
     expect(fatal(lr == kal_ok)) << "a listener at a name";
     kal_channel c{}, s{};
     const int cr = kal_channel_connect_at(here, name, len, &c);
-    std::printf("  connect_at %d\n", cr);
     expect(fatal(cr == kal_ok)) << "a connection at the name";
-    const int sr = kal_channel_send(c, "hi", 2, nullptr, 0);
-    std::printf("  send before accept %d\n", sr);
+    expect(kal_channel_send(c, "hi", 2, nullptr, 0) == kal_ok) << "a connector sends before it is accepted";
     const int ar = kal_channel_accept(l, &s);
-    std::printf("  accept %d\n", ar);
     expect(ar == kal_ok) << "the listener accepts the connector";
     if (ar == kal_ok) {
         char buf[8];
         kal_uintptr n = 0, count = 0;
         const int rr = kal_channel_receive(s, buf, sizeof buf, &n, nullptr, 0, &count);
-        std::printf("  receive %d (%u bytes)\n", rr, static_cast<unsigned>(n));
         expect(rr == kal_ok && n == 2) << "what was sent before is received";
         kal_channel_close(s);
     }

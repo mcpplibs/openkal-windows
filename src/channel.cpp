@@ -22,10 +22,10 @@
 // its header are then read with PeekNamedPipe, which takes nothing.
 #include "win.h"
 #include "handle.h"
-#include "endpoint.h"
 #include <openkal/channel.h>
+#include <openkal/fs.h>
 #include <openkal/memory.h>
-#include <openkal/net.h>
+#include <openkal/random.h>
 #include <openkal/stream.h>
 
 namespace {
@@ -243,40 +243,53 @@ int kal_channel_adopt(kal_stream s, kal_channel* out) {
     return kal_ok;
 }
 
-// A CHANNEL REACHED BY A NAME. A local socket here carries no handle, so the
-// name is a rendezvous of `kal_net_listen_at''s (net.cpp) over which the
-// connector conveys one end of a pair it made, by the rule a message's handles
-// follow: it keeps that end, and the acceptor takes it out with
-// DUPLICATE_CLOSE_SOURCE. The connector is named by what the socket reports of
-// its peer (SIO_AF_UNIX_GETPEERPID), never by what it says, and the acceptor
-// checks that the process it opened was created when the connector says it was
-// --- a number the system gave to another process since is refused, and nothing
-// of that process is touched. The connector's end of the pair is its channel at
-// once, so it may send before it is accepted.
+// A CHANNEL REACHED BY A NAME: a message-mode pipe of its own, whose name the
+// listener writes into the file at the name in the directory. Reaching the
+// directory is what lets a program read that name, as entry 27 has it, and
+// the pipe's own access admits only its creator's user. A connector opens the
+// pipe and has its end at once, so it may send before it is accepted; the
+// acceptor has the other end of that same instance and opens the next. No
+// handle crosses between the two programs here, and nothing is kept in a table:
+// a listener is its pipe's name and the one instance it waits on.
 //
-//     <handle: u64> <the connector's creation time: u64>
+// Where the listener closes, or its program ends, before it accepted a connector,
+// that instance closes and the connector's end reports kal_err_closed, as a
+// listening socket's queue does elsewhere. A connector that finds the instance
+// taken by one not yet accepted waits for the next. A name left behind finds no
+// pipe: kal_err_not_found.
 
 }  // extern "C"
 
 namespace {
 
-constexpr DWORD kSioAfUnixGetPeerPid = 0x58000100;   // _WSAIOR(IOC_VENDOR, 256)
+constexpr kal_uintptr kKeyLength = 32;   // the pipe's name after its prefix: 16 random bytes, in hex
+constexpr wchar_t kRendezvous[] = L"\\\\.\\pipe\\openkal-rendezvous-";
 
-kal_u64 created(HANDLE process) {
-    FILETIME c{}, e{}, k{}, u{};
-    if (!GetProcessTimes(process, &c, &e, &k, &u)) return 0;
-    return (static_cast<kal_u64>(c.dwHighDateTime) << 32) | c.dwLowDateTime;
+struct listener_state {
+    wchar_t name[96];
+    HANDLE waiting;
+};
+
+void rendezvous_name(const char* key, wchar_t* out) {
+    int at = 0;
+    for (const wchar_t* p = kRendezvous; *p; ++p) out[at++] = *p;
+    for (kal_uintptr i = 0; i < kKeyLength; ++i) out[at++] = static_cast<wchar_t>(key[i]);
+    out[at] = 0;
 }
 
-bool exactly(kal_stream s, void* buf, kal_uintptr n, bool write) {
-    auto* p = static_cast<unsigned char*>(buf);
-    kal_uintptr done = 0;
-    while (done < n) {
-        const kal_intptr r = write ? kal_stream_write(s, p + done, n - done) : kal_stream_read(s, p + done, n - done);
-        if (r <= 0) return false;
-        done += static_cast<kal_uintptr>(r);
+bool hex_key(const char* key, kal_uintptr n) {
+    if (n != kKeyLength) return false;
+    for (kal_uintptr i = 0; i < n; ++i) {
+        const char c = key[i];
+        if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return false;
     }
     return true;
+}
+
+HANDLE instance(const wchar_t* name, bool first) {
+    return CreateNamedPipeW(name, PIPE_ACCESS_DUPLEX | (first ? FILE_FLAG_FIRST_PIPE_INSTANCE : 0u),
+                            PIPE_TYPE_MESSAGE | PIPE_READMODE_MESSAGE | PIPE_REJECT_REMOTE_CLIENTS,
+                            PIPE_UNLIMITED_INSTANCES, kBuffer, kBuffer, 0, nullptr);
 }
 
 }  // namespace
@@ -284,75 +297,109 @@ bool exactly(kal_stream s, void* buf, kal_uintptr n, bool write) {
 extern "C" {
 
 int kal_channel_listen_at(kal_dir base, const char* name, kal_uintptr len, kal_channel_listener* out) {
-    if (out == nullptr) return kal_err_invalid;
-    kal_net_listener l{};
-    const int rc = kal_net_listen_at(base, name, len, &l);
-    if (rc == kal_ok) out->h = l.h;
-    return rc;
+    if (out == nullptr || name == nullptr || len == 0) return kal_err_invalid;
+    for (kal_uintptr i = 0; i < len; ++i) if (name[i] == '/' || name[i] == '\\') return kal_err_invalid;
+    if ((kal_fs_props(base) & KAL_FS_PROP_LOCAL_ENDPOINT) == 0) return kal_err_not_supported;
+    unsigned char bytes[kKeyLength / 2];
+    if (const int rc = kal_random_fill(bytes, sizeof bytes); rc != kal_ok) return rc;
+    char key[kKeyLength];
+    for (kal_uintptr i = 0; i < sizeof bytes; ++i) {
+        key[2 * i] = "0123456789abcdef"[bytes[i] >> 4];
+        key[2 * i + 1] = "0123456789abcdef"[bytes[i] & 15];
+    }
+    auto* l = static_cast<listener_state*>(kal_alloc(sizeof(listener_state), alignof(listener_state)));
+    if (l == nullptr) return kal_err_no_memory;
+    rendezvous_name(key, l->name);
+    l->waiting = instance(l->name, true);
+    if (l->waiting == INVALID_HANDLE_VALUE) {
+        const DWORD e = GetLastError();
+        kal_free(l, sizeof(listener_state), alignof(listener_state));
+        return okw::translate_win32(e);
+    }
+    // The name, created where it is not: one that is there is kal_err_exists.
+    kal_file f{};
+    int rc = kal_fs_open(base, name, len, KAL_OPEN_WRITE | KAL_OPEN_CREATE | KAL_OPEN_EXCLUSIVE, &f);
+    if (rc == kal_ok) {
+        rc = kal_stream_write(kal_fs_stream(f), key, kKeyLength) == static_cast<kal_intptr>(kKeyLength) ? kal_ok
+                                                                                                         : kal_err_io;
+        kal_fs_close_file(f);
+        if (rc != kal_ok) kal_fs_remove(base, name, len);
+    }
+    if (rc != kal_ok) {
+        CloseHandle(l->waiting);
+        kal_free(l, sizeof(listener_state), alignof(listener_state));
+        return rc;
+    }
+    out->h = reinterpret_cast<kal_uintptr>(l);
+    return kal_ok;
 }
 
-int kal_channel_accept(kal_channel_listener l, kal_channel* out) {
-    if (out == nullptr) return kal_err_invalid;
-    auto* n = okw::net_or_null();
-    if (n == nullptr) return kal_err_io;
-    kal_net_conn conn{};
-    if (const int rc = kal_net_accept(kal_net_listener{ l.h }, &conn); rc != kal_ok) return rc;
-    // A connector that said nothing usable is this call's error; the listener
-    // stays, and the next call accepts the next connector.
-    unsigned char said[16];
-    DWORD pid = 0, got = 0;
-    const bool heard = exactly(kal_net_stream(conn), said, sizeof said, false);
-    const bool named = n->ioctl(okw::unpack_socket(conn.h), kSioAfUnixGetPeerPid, nullptr, 0, &pid, sizeof pid,
-                                &got, nullptr, nullptr) == 0 && got == sizeof pid && pid != 0;
-    const int wsa = named ? 0 : (n->last_error ? n->last_error() : 0);
-    kal_net_close(conn);
-    if (!heard) return kal_err_io;
-    if (!named) return wsa != 0 ? okw::translate_win32(static_cast<DWORD>(wsa)) : kal_err_io;
-    HANDLE connector = OpenProcess(PROCESS_DUP_HANDLE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
-    if (connector == nullptr) return okw::translate_win32(GetLastError());
-    if (created(connector) != get_u64(said + 8)) {
-        CloseHandle(connector);
-        return kal_err_not_found;   // the number names another process now: the connector has ended
+int kal_channel_accept(kal_channel_listener lh, kal_channel* out) {
+    auto* l = reinterpret_cast<listener_state*>(lh.h);
+    if (l == nullptr || out == nullptr) return kal_err_invalid;
+    if (l->waiting == nullptr) return kal_err_io;        // the next instance could not be made
+    // A connector that came before this call is connected already; one that came
+    // and went is too, and its end reports the close.
+    if (!ConnectNamedPipe(l->waiting, nullptr)) {
+        const DWORD e = GetLastError();
+        if (e != ERROR_PIPE_CONNECTED && e != ERROR_NO_DATA) return okw::translate_win32(e);
     }
-    HANDLE mine = nullptr;
-    const bool taken = DuplicateHandle(connector, reinterpret_cast<HANDLE>(get_u64(said)), GetCurrentProcess(), &mine,
-                                       0, FALSE, DUPLICATE_SAME_ACCESS | DUPLICATE_CLOSE_SOURCE);
-    const DWORD e = taken ? 0 : GetLastError();
-    CloseHandle(connector);
-    if (!taken) return okw::translate_win32(e);
-    if (!is_channel(mine)) {
-        CloseHandle(mine);
-        return kal_err_invalid;
+    HANDLE accepted = l->waiting;
+    // The next, before this one is handed over: while it is made, a connector
+    // finds the pipe busy and waits rather than finding no pipe.
+    l->waiting = instance(l->name, false);
+    if (l->waiting == INVALID_HANDLE_VALUE) l->waiting = nullptr;
+    *out = kal_channel{ okw::pack(accepted) };
+    if (out->h == 0) {
+        CloseHandle(accepted);
+        return kal_err_no_memory;
     }
-    *out = kal_channel{ okw::pack(mine) };
     return kal_ok;
 }
 
 int kal_channel_connect_at(kal_dir base, const char* name, kal_uintptr len, kal_channel* out) {
-    if (out == nullptr) return kal_err_invalid;
-    kal_net_conn conn{};
-    if (const int rc = kal_net_connect_at(base, name, len, &conn); rc != kal_ok) return rc;
-    kal_channel mine{}, theirs{};
-    if (const int rc = kal_channel_pair(&mine, &theirs); rc != kal_ok) {
-        kal_net_close(conn);
-        return rc;
+    if (out == nullptr || name == nullptr || len == 0) return kal_err_invalid;
+    for (kal_uintptr i = 0; i < len; ++i) if (name[i] == '/' || name[i] == '\\') return kal_err_invalid;
+    if ((kal_fs_props(base) & KAL_FS_PROP_LOCAL_ENDPOINT) == 0) return kal_err_not_supported;
+    kal_file f{};
+    if (const int rc = kal_fs_open(base, name, len, KAL_OPEN_READ, &f); rc != kal_ok)
+        return rc == kal_err_not_found ? kal_err_not_found : rc;
+    char key[kKeyLength + 1];
+    const kal_intptr n = kal_fs_read_at(f, key, sizeof key, 0);
+    kal_fs_close_file(f);
+    if (n < 0 || !hex_key(key, static_cast<kal_uintptr>(n))) return kal_err_not_found;   // not a channel's name
+    wchar_t pipe[96];
+    rendezvous_name(key, pipe);
+    for (;;) {
+        HANDLE h = CreateFileW(pipe, GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+        if (h != INVALID_HANDLE_VALUE) {
+            DWORD mode = PIPE_READMODE_MESSAGE;
+            if (!SetNamedPipeHandleState(h, &mode, nullptr, nullptr)) {
+                const DWORD e = GetLastError();
+                CloseHandle(h);
+                return okw::translate_win32(e);
+            }
+            *out = kal_channel{ okw::pack(h) };
+            if (out->h == 0) {
+                CloseHandle(h);
+                return kal_err_no_memory;
+            }
+            return kal_ok;
+        }
+        const DWORD e = GetLastError();
+        if (e == ERROR_FILE_NOT_FOUND) return kal_err_not_found;   // nothing listens: a name left behind
+        if (e != ERROR_PIPE_BUSY) return okw::translate_win32(e);
+        // Taken by a connector not yet accepted: wait for the next instance.
+        if (!WaitNamedPipeW(pipe, NMPWAIT_WAIT_FOREVER) && GetLastError() == ERROR_FILE_NOT_FOUND)
+            return kal_err_not_found;
     }
-    unsigned char say[16];
-    put_u64(say, reinterpret_cast<kal_u64>(okw::unpack(theirs.h)));
-    put_u64(say + 8, created(GetCurrentProcess()));
-    const bool said = exactly(kal_net_stream(conn), say, sizeof say, true);
-    kal_net_close(conn);
-    if (!said) {
-        kal_channel_close(theirs);
-        kal_channel_close(mine);
-        return kal_err_io;
-    }
-    // `theirs' stays open here, without its word, until the acceptor takes it out.
-    okw::retire(theirs.h);
-    *out = mine;
-    return kal_ok;
 }
 
-void kal_channel_listener_close(kal_channel_listener l) { kal_net_close_listener(kal_net_listener{ l.h }); }
+void kal_channel_listener_close(kal_channel_listener lh) {
+    auto* l = reinterpret_cast<listener_state*>(lh.h);
+    if (l == nullptr) return;
+    if (l->waiting != nullptr) CloseHandle(l->waiting);
+    kal_free(l, sizeof(listener_state), alignof(listener_state));
+}
 
 }  // extern "C"
