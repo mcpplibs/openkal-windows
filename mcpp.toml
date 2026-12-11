@@ -68,8 +68,9 @@ provides-interfaces = [
 ]
 
 [dependencies]
-# The specification's 0.26.3 from its split branch until it is released.
-openkal = { git = "https://github.com/mcpplibs/openkal.git", branch = "eco/split" }
+# Every patch release of the specification's minor version from the one that
+# declares openkal.channel (0.26.3), which this package provides (clause 8).
+openkal = "^0.26.3"
 
 # The package contributes definitions and no modules. The interface it
 # implements is declared by the specification package, which this package
