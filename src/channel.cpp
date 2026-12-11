@@ -295,29 +295,37 @@ int kal_channel_accept(kal_channel_listener l, kal_channel* out) {
     if (out == nullptr) return kal_err_invalid;
     auto* n = okw::net_or_null();
     if (n == nullptr) return kal_err_io;
-    for (;;) {
-        kal_net_conn conn{};
-        if (const int rc = kal_net_accept(kal_net_listener{ l.h }, &conn); rc != kal_ok) return rc;
-        unsigned char said[16];
-        DWORD pid = 0, got = 0;
-        const bool heard = exactly(kal_net_stream(conn), said, sizeof said, false);
-        const bool named = n->ioctl(okw::unpack_socket(conn.h), kSioAfUnixGetPeerPid, nullptr, 0, &pid, sizeof pid,
-                                    &got, nullptr, nullptr) == 0 && got == sizeof pid && pid != 0;
-        kal_net_close(conn);
-        if (!heard || !named) continue;   // a connector that said nothing usable: the next one
-        HANDLE connector = OpenProcess(PROCESS_DUP_HANDLE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
-        if (connector == nullptr) continue;
-        HANDLE mine = nullptr;
-        const bool same = created(connector) == get_u64(said + 8);
-        const bool taken = same
-            && DuplicateHandle(connector, reinterpret_cast<HANDLE>(get_u64(said)), GetCurrentProcess(), &mine, 0, FALSE,
-                               DUPLICATE_SAME_ACCESS | DUPLICATE_CLOSE_SOURCE);
+    kal_net_conn conn{};
+    if (const int rc = kal_net_accept(kal_net_listener{ l.h }, &conn); rc != kal_ok) return rc;
+    // A connector that said nothing usable is this call's error; the listener
+    // stays, and the next call accepts the next connector.
+    unsigned char said[16];
+    DWORD pid = 0, got = 0;
+    const bool heard = exactly(kal_net_stream(conn), said, sizeof said, false);
+    const bool named = n->ioctl(okw::unpack_socket(conn.h), kSioAfUnixGetPeerPid, nullptr, 0, &pid, sizeof pid,
+                                &got, nullptr, nullptr) == 0 && got == sizeof pid && pid != 0;
+    const int wsa = named ? 0 : (n->last_error ? n->last_error() : 0);
+    kal_net_close(conn);
+    if (!heard) return kal_err_io;
+    if (!named) return wsa != 0 ? okw::translate_win32(static_cast<DWORD>(wsa)) : kal_err_io;
+    HANDLE connector = OpenProcess(PROCESS_DUP_HANDLE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (connector == nullptr) return okw::translate_win32(GetLastError());
+    if (created(connector) != get_u64(said + 8)) {
         CloseHandle(connector);
-        if (!taken) continue;
-        if (!is_channel(mine)) { CloseHandle(mine); continue; }
-        *out = kal_channel{ okw::pack(mine) };
-        return kal_ok;
+        return kal_err_not_found;   // the number names another process now: the connector has ended
     }
+    HANDLE mine = nullptr;
+    const bool taken = DuplicateHandle(connector, reinterpret_cast<HANDLE>(get_u64(said)), GetCurrentProcess(), &mine,
+                                       0, FALSE, DUPLICATE_SAME_ACCESS | DUPLICATE_CLOSE_SOURCE);
+    const DWORD e = taken ? 0 : GetLastError();
+    CloseHandle(connector);
+    if (!taken) return okw::translate_win32(e);
+    if (!is_channel(mine)) {
+        CloseHandle(mine);
+        return kal_err_invalid;
+    }
+    *out = kal_channel{ okw::pack(mine) };
+    return kal_ok;
 }
 
 int kal_channel_connect_at(kal_dir base, const char* name, kal_uintptr len, kal_channel* out) {
