@@ -69,8 +69,8 @@ provides-interfaces = [
 
 [dependencies]
 # Every patch release of the specification's minor version from the one that
-# declares openkal.channel (0.26.3), which this package provides (clause 8).
-openkal = { git = "https://github.com/mcpplibs/openkal.git", branch = "eco/pass-output" }   # ^0.26.4 once released
+# declares KAL_TERM_PASS_OUTPUT (0.26.4), which this package answers (clause 8).
+openkal = "^0.26.4"
 
 # The package contributes definitions and no modules. The interface it
 # implements is declared by the specification package, which this package
