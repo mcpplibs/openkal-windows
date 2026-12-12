@@ -4,10 +4,10 @@ An implementation of [openkal](https://github.com/mcpplibs/openkal) for Windows.
 
 ```toml
 [dependencies]
-openkal = "0.26.3"
+openkal = "0.26.4"
 
 [target.'cfg(windows)'.dependencies]
-openkal-windows = "0.23.5"
+openkal-windows = "0.23.6"
 ```
 
 Its purpose is as much to test the specification as to be used. openkal was
@@ -15,6 +15,14 @@ drawn against systems that share an ancestry; a third implementation on a system
 that shares none of it is what turns "this interface is not Unix's shape" from a
 claim into an observation.
 
+
+## What 0.23.6 adds (openkal 0.26.4)
+
+`KAL_TERM_PASS_OUTPUT`, on a console's output handle: a line feed written moves down and does
+not return to the line's start (`DISABLE_NEWLINE_AUTO_RETURN`), which this console does only
+while it interprets sequences, so the position is reported only together with
+`KAL_TERM_SEQUENCES`; a console that refuses the bit reads back as clear. A session that relays
+the terminal its command runs on needs it.
 
 ## What 0.23.5 adds (openkal 0.26.3)
 

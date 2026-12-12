@@ -60,7 +60,12 @@ int kal_terminal_get_mode(kal_stream s, kal_uintptr* mode) {
     // of control sequences on output. An output handle answers that position
     // and no other.
     if (output_handle(h)) {
-        *mode = (m & ENABLE_VIRTUAL_TERMINAL_PROCESSING) != 0 ? KAL_TERM_SEQUENCES : 0;
+        // KAL_TERM_PASS_OUTPUT (openkal 0.26.4) is a line feed that moves down and
+        // does not return to the line's start, which this console does only
+        // while it interprets sequences (DISABLE_NEWLINE_AUTO_RETURN).
+        const bool sequences = (m & ENABLE_VIRTUAL_TERMINAL_PROCESSING) != 0;
+        *mode = (sequences ? KAL_TERM_SEQUENCES : 0)
+              | (sequences && (m & DISABLE_NEWLINE_AUTO_RETURN) != 0 ? KAL_TERM_PASS_OUTPUT : 0);
         return kal_ok;
     }
 
@@ -97,8 +102,14 @@ int kal_terminal_set_mode(kal_stream s, kal_uintptr mode) {
     DWORD m = 0;
     if (!GetConsoleMode(h, &m)) return kal_err_not_supported;
     if (output_handle(h)) {
-        const DWORD want = (mode & KAL_TERM_SEQUENCES) != 0
+        DWORD want = (mode & KAL_TERM_SEQUENCES) != 0
             ? (m | ENABLE_VIRTUAL_TERMINAL_PROCESSING) : (m & ~ENABLE_VIRTUAL_TERMINAL_PROCESSING);
+        // What is written passes unaltered only while sequences are interpreted;
+        // a console that refuses the bit reads back as clear.
+        if ((mode & KAL_TERM_PASS_OUTPUT) != 0 && (want & ENABLE_VIRTUAL_TERMINAL_PROCESSING) != 0)
+            want |= DISABLE_NEWLINE_AUTO_RETURN;
+        else
+            want &= ~DISABLE_NEWLINE_AUTO_RETURN;
         // A console before this system's tenth version does not interpret the
         // sequences and refuses the bit; the mode read back says so.
         if (want != m) SetConsoleMode(h, want);
