@@ -16,6 +16,7 @@
 // running. Nothing is allocated while a context is suspended; the one that is
 // may hold the lock an allocation takes.
 #include "win.h"
+#include "internal.h"
 #include <openkal/debug.h>
 #include <openkal/exec.h>
 #include <openkal/prof.h>
@@ -580,7 +581,7 @@ DWORD OKW_API sampler(LPVOID) {
 
 extern "C" {
 
-kal_uintptr kal_debug_props(void) { return KAL_DEBUG_PROP_FAULT_REPORT; }
+kal_uintptr okw_debug_props(void) { return KAL_DEBUG_PROP_FAULT_REPORT; }
 
 // AN ADDRESS NAMED (0.23 for a program of this environment): the file that
 // holds it --- an image a loader made a region's part, the program, a library
@@ -604,7 +605,7 @@ int  kal_prof_active(void) { return 0; }
 int  kal_prof_counter(const char*, kal_uintptr, const volatile kal_u64*) { return kal_ok; }
 void kal_prof_mark(const char*, kal_uintptr, int) {}
 
-kal_uintptr kal_prof_props(void) { return KAL_PROF_PROP_SAMPLES | KAL_PROF_PROP_TOUCHES; }
+kal_uintptr okw_prof_props(void) { return KAL_PROF_PROP_SAMPLES | KAL_PROF_PROP_TOUCHES; }
 
 int kal_prof_sample_begin(kal_u32 per_second) {
     if (per_second == 0 || per_second > 10000) return kal_err_invalid;

@@ -18,6 +18,7 @@
 // allocators used before the call that takes an alignment, which is not in
 // every version this implementation runs on.
 #include "win.h"
+#include "internal.h"
 #include <openkal/memory.h>
 #include <openkal/region.h>
 
@@ -89,6 +90,6 @@ void kal_region_release(void* addr, kal_uintptr size) {
     VirtualFree(addr, 0, MEM_RELEASE_);
 }
 
-kal_uintptr kal_region_props(void) { return 0; }
+kal_uintptr okw_region_props(void) { return 0; }
 
 }

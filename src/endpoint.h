@@ -215,7 +215,7 @@ inline bool is_socket_handle(void* h) {
     return n->sockname(reinterpret_cast<SOCKET>(h), &ss, &len) == 0;
 }
 
-// The sockets whose read direction this program ended (kal_net_shutdown, 0.17).
+// The sockets whose read direction this program ended (okw_net_shutdown, 0.17).
 // A read upon one is the end of input, which the other two systems report and
 // this one does not: an overlapped receive pending at `shutdown(SD_RECEIVE)'
 // stays pending, and a later one fails with an error rather than ending. The

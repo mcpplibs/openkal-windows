@@ -8,6 +8,7 @@
 // cannot make it (SPEC clause 11, entry 24).
 #include <cstdio>
 #include "../src/win32.h"
+#include <openkal/stream.h>
 #include <openkal/fs.h>
 #include <openkal/task.h>
 #include <openkal/types.h>
@@ -48,7 +49,7 @@ UTest enumeration_ends_at_close_test{"enumeration_ends_at_close", [] {
     kal_fs_mkdir(cwd, "okw-enum.d", 10);
     kal_file f{};
     if (kal_fs_open(cwd, "okw-enum.d/inner", 16, KAL_OPEN_WRITE | KAL_OPEN_CREATE, &f) == kal_ok)
-        kal_fs_close_file(f);
+        kal_close(kal_handle{KAL_KIND_FILE, (f).h});
 
     const DWORD before = handles();
     for (int i = 0; i < 64; ++i) {
@@ -58,7 +59,7 @@ UTest enumeration_ends_at_close_test{"enumeration_ends_at_close", [] {
             char name[512]; kal_uintptr len = 0; int kind = 0;
             kal_fs_list_next(d, &it, name, sizeof name, &len, &kind);
         }
-        kal_fs_close_dir(d);
+        kal_close(kal_handle{KAL_KIND_DIR, (d).h});
     }
     const DWORD after = handles();
     std::printf("  handles before=%lu after=%lu\n", (unsigned long)before, (unsigned long)after);
@@ -68,7 +69,7 @@ UTest enumeration_ends_at_close_test{"enumeration_ends_at_close", [] {
     {
         kal_dir once{}; kal_uintptr it = 0;
         if (kal_fs_open_dir(cwd, "okw-enum.d", 10, &once) == kal_ok && kal_fs_list_begin(once, &it) == kal_ok) {
-            kal_fs_close_dir(once);
+            kal_close(kal_handle{KAL_KIND_DIR, (once).h});
             char name[512]; kal_uintptr len = 0; int kind = 0;
             check(kal_fs_list_next(once, &it, name, sizeof name, &len, &kind) == kal_err_invalid,
                   "an enumeration of a closed directory is refused");
@@ -81,7 +82,7 @@ UTest enumeration_ends_at_close_test{"enumeration_ends_at_close", [] {
             check(kal_fs_list_next(b, &ia, name, sizeof name, &len, &kind) == kal_err_invalid,
                   "an iterator is refused with a directory that did not produce it");
         }
-        kal_fs_close_dir(a); kal_fs_close_dir(b);
+        kal_close(kal_handle{KAL_KIND_DIR, (a).h}); kal_close(kal_handle{KAL_KIND_DIR, (b).h});
     }
 
     int ended = 0;
@@ -89,9 +90,9 @@ UTest enumeration_ends_at_close_test{"enumeration_ends_at_close", [] {
         race r{};
         if (kal_fs_open_dir(cwd, "okw-enum.d", 10, &r.d) != kal_ok) break;
         kal_task t{};
-        if (kal_task_start(reader, &r, &t) != kal_ok) { kal_fs_close_dir(r.d); break; }
+        if (kal_task_start(reader, &r, &t) != kal_ok) { kal_close(kal_handle{KAL_KIND_DIR, (r.d).h}); break; }
         for (int spin = 0; spin < i * 10; ++spin) kal_task_yield();
-        kal_fs_close_dir(r.d);
+        kal_close(kal_handle{KAL_KIND_DIR, (r.d).h});
         kal_task_join(t);
         ended += r.told;
     }

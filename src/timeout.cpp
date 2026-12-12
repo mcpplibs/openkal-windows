@@ -1,4 +1,5 @@
 #include "win.h"
+#include "internal.h"
 #include "endpoint.h"
 #include <openkal/timeout.h>
 #include <openkal/process.h>
@@ -226,13 +227,14 @@ kal_intptr kal_timeout_write(kal_stream s, const void* buf, kal_uintptr len, kal
     return kal_stream_write(s, buf, len);
 }
 
-int kal_timeout_accept(kal_net_listener l, kal_u64 ns, kal_net_conn* out) {
+int kal_timeout_accept(kal_listener l, kal_u64 ns, kal_link* out) {
     if (out == nullptr) return kal_err_invalid;
+    if (okw::message_link(l.h)) return kal_err_not_supported;   // a pipe's rendezvous is waited on whole
     const SOCKET s = okw::unpack_socket(l.h);
     if (s == INVALID_SOCKET) return kal_err_invalid;
 
     if (const int rc = await(s, POLLRDNORM_, ns); rc != kal_ok) return rc;
-    return kal_net_accept(l, out);
+    return okw_net_accept(l, out);
 }
 
 kal_intptr kal_timeout_recv_from(kal_datagram d, void* buf, kal_uintptr len,

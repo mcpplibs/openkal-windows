@@ -16,6 +16,7 @@
 #include <utility>
 #include <vector>
 #include "../src/win32.h"
+#include <openkal/stream.h>
 #include <openkal/env.h>
 #include <openkal/fs.h>
 #include <openkal/process.h>
@@ -49,12 +50,12 @@ bool slurp(kal_dir dir, const char* name, std::string& out) {
     kal_u64 at = 0;
     for (;;) {
         const kal_intptr n = kal_fs_read_at(f, buf.data(), buf.size(), at);
-        if (n < 0) { kal_fs_close_file(f); return false; }
+        if (n < 0) { kal_close(kal_handle{KAL_KIND_FILE, (f).h}); return false; }
         if (n == 0) break;
         out.append(buf.data(), static_cast<std::size_t>(n));
         at += static_cast<kal_u64>(n);
     }
-    kal_fs_close_file(f);
+    kal_close(kal_handle{KAL_KIND_FILE, (f).h});
     return true;
 }
 
@@ -127,7 +128,7 @@ int run(kal_dir volume, const std::string& self, const char* errand, const std::
         kal_process_terminate(child);
         status = -1;
     }
-    kal_process_close(child);
+    kal_close(kal_handle{KAL_KIND_PROCESS, (child).h});
     return terminated == 0 ? status : -1;
 }
 
@@ -158,7 +159,7 @@ void remove_tree(kal_dir base, const std::string& name) {
             if (kind == kal_node_directory) remove_tree(d, entry);
             else kal_fs_remove(d, entry.data(), entry.size());
         }
-        kal_fs_close_dir(d);
+        kal_close(kal_handle{KAL_KIND_DIR, (d).h});
     }
     kal_fs_remove(base, name.data(), name.size());
 }

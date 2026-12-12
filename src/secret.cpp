@@ -31,6 +31,7 @@
 #endif
 
 #include "win.h"
+#include "internal.h"
 #include <openkal/secret.h>
 
 
@@ -170,7 +171,7 @@ int kal_secret_open(kal_secret_store* out) {
     return kal_err_no_memory;
 }
 
-void kal_secret_close(kal_secret_store s) {
+void okw_secret_close(kal_secret_store s) {
     if (!live(s)) return;
     slot& sl = g_slots[(s.h & ((kal_uintptr{1} << kIndexBits) - 1u)) - 1];
     okw::atomic::fetch_add(&sl.generation, 1);

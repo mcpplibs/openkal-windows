@@ -1,7 +1,7 @@
 [package]
 namespace   = "mcpplibs"
 name        = "openkal-windows"
-version     = "0.23.6"
+version     = "0.24.0"
 description = "An implementation of openkal for Windows, written on the Win32 interfaces and the object manager beneath them, using no C runtime symbol."
 license     = "Apache-2.0"
 
@@ -56,7 +56,7 @@ provides-interfaces = [
     "openkal.task",
     "openkal.exec",
     "openkal.terminal",
-    "openkal.net",
+    "openkal.link",
     "openkal.datagram",
     "openkal.timeout",
     "openkal.map",
@@ -64,13 +64,12 @@ provides-interfaces = [
     "openkal.prof",
     "openkal.debug",
     "openkal.secret",
-    "openkal.channel",
 ]
 
 [dependencies]
-# Every patch release of the specification's minor version from the one that
-# declares KAL_TERM_PASS_OUTPUT (0.26.4), which this package answers (clause 8).
-openkal = "^0.26.4"
+# Every patch release of the specification's minor version 0.27, the converged
+# surface this package exports (clause 8).
+openkal = { git = "https://github.com/mcpplibs/openkal.git", branch = "eco/converge" }   # "^0.27.0" once released
 
 # The package contributes definitions and no modules. The interface it
 # implements is declared by the specification package, which this package
@@ -163,8 +162,8 @@ standalone = { defines = ["OKW_STANDALONE"] }
 # copy does as a `child'.
 [dev-dependencies]
 mcpplibs.mtest = "0.5.2"
-# mtest reaches mcpplibs.os, whose split branch carries the wrappers of openkal 0.26.3.
-mcpplibs.os = { git = "https://github.com/mcpplibs/os.git", branch = "eco/split" }
+# mtest reaches mcpplibs.os, whose converged line (openkal 0.27) is used until it is released.
+mcpplibs.os = { git = "https://github.com/mcpplibs/os.git", branch = "eco/converge" }
 
 # THE TESTS ON THE GNU ABI WITH GCC, which CI runs under this profile. GCC on PE
 # emits the function-local static `std::_Sp_make_shared_tag::_S_ti()::__tag' of

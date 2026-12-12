@@ -7,6 +7,7 @@
 #include <cstring>
 #include <string>
 #include "../src/win32.h"
+#include <openkal/stream.h>
 #include <openkal/secret.h>
 #include <openkal/types.h>
 import mcpplibs.mtest;
@@ -74,7 +75,7 @@ UTest secret_store_test{"secret_store", [] {
         << "the secret is removed";
     expect(CredReadW(target.c_str(), CRED_TYPE_GENERIC_, 0, &c) == 0) << "and the credential is gone";
 
-    kal_secret_close(s);
+    kal_close(kal_handle{KAL_KIND_SECRET, (s).h});
     char again[4];
     expect(eq(kal_secret_get(s, service.data(), service.size(), account.data(), account.size(), again, sizeof again),
               -static_cast<kal_intptr>(kal_err_invalid))) << "a closed store is not a store";

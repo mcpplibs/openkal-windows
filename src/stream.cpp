@@ -182,7 +182,7 @@ kal_intptr kal_stream_read(kal_stream s, void* buf, kal_uintptr len) {
         // tell the two apart would treat every completed transfer as broken.
         if (err == ERROR_BROKEN_PIPE || err == ERROR_HANDLE_EOF) return 0;
         // A socket whose read direction was ended while this read waited: the
-        // read was cancelled (src/net.cpp, kal_net_shutdown), and it is the
+        // read was cancelled (src/net.cpp, okw_net_shutdown), and it is the
         // end of input, as the other two systems report it.
         if (socket && okw::read_ended(reinterpret_cast<SOCKET>(h))) return 0;
         return -okw::translate_win32(err);

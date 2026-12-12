@@ -85,13 +85,13 @@ std::string report(kal_dir base, const std::string& self, kal_dir work) {
     std::vector<kal_uintptr> lens;
     for (const auto& a : command) { argv.push_back(a.c_str()); lens.push_back(a.size()); }
     kal_stream mine{}, theirs{};
-    if (kal_process_channel(&mine, &theirs) != kal_ok) return {};
+    if (kal_process_pipe(&mine, &theirs) != kal_ok) return {};
     const kal_spawn_streams streams{ kal_stream{0}, theirs, kal_stream{0} };
     const kal_spawn how{ base, work, nullptr, nullptr, 0, 0 };
     kal_process child{};
     const int spawned = kal_process_spawn(&how, self.data(), self.size(), argv.data(), lens.data(), argv.size(),
                                           nullptr, nullptr, 0, &streams, &child);
-    kal_process_channel_close(theirs);
+    kal_close(kal_handle{KAL_KIND_STREAM_OWNED, (theirs).h});
     std::string out;
     if (spawned == kal_ok) {
         char buf[512];
@@ -102,9 +102,9 @@ std::string report(kal_dir base, const std::string& self, kal_dir work) {
         }
         int status = -1, terminated = -1;
         if (kal_timeout_wait_process(child, kBound, &status, &terminated) != kal_ok) kal_process_terminate(child);
-        kal_process_close(child);
+        kal_close(kal_handle{KAL_KIND_PROCESS, (child).h});
     }
-    kal_process_channel_close(mine);
+    kal_close(kal_handle{KAL_KIND_STREAM_OWNED, (mine).h});
     return out;
 }
 

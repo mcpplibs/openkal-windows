@@ -1,4 +1,5 @@
 #include "win.h"
+#include "internal.h"
 #include "handle.h"
 #include <openkal/exec.h>
 #include <openkal/map.h>
@@ -492,7 +493,7 @@ int kal_exec_map_part(void* base, kal_uintptr offset, kal_uintptr size, kal_file
 
 // KAL_EXEC_MAP_BTI is accepted and not enforced: this system's processors
 // mark no branch targets for it to hold a program to.
-kal_uintptr kal_exec_props(void) {
+kal_uintptr okw_exec_props(void) {
     return KAL_EXEC_PROP_REPUBLISH | KAL_EXEC_PROP_AVAILABLE | KAL_EXEC_PROP_PLACE
          | (placeholders().usable ? KAL_EXEC_PROP_FILE : 0u);
 }

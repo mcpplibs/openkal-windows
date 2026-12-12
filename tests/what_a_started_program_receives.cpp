@@ -118,7 +118,7 @@ void observe(kal_dir volume, const char* self, bool place, const char* what) {
     for (const auto& e : environment) { envp.push_back(e.c_str()); elens.push_back(e.size()); }
 
     kal_stream mine{}, theirs{};
-    const bool channel = place && kal_process_channel(&mine, &theirs) == kal_ok;
+    const bool channel = place && kal_process_pipe(&mine, &theirs) == kal_ok;
     const kal_spawn_streams streams{ kal_stream{0}, theirs, kal_stream{0} };
 
     const kal_spawn how{ volume, volume, nullptr, nullptr, 0, 0 };
@@ -127,15 +127,15 @@ void observe(kal_dir volume, const char* self, bool place, const char* what) {
                                           envp.data(), elens.data(), envp.size(), channel ? &streams : nullptr,
                                           &child);
     check(spawned == kal_ok, "a copy of this program is started");
-    if (channel) kal_process_channel_close(theirs);
+    if (channel) kal_close(kal_handle{KAL_KIND_STREAM_OWNED, (theirs).h});
 
     int status = -1, terminated = -1;
     if (spawned == kal_ok) {
         if (kal_timeout_wait_process(child, kBound, &status, &terminated) != kal_ok)
             kal_process_terminate(child);
-        kal_process_close(child);
+        kal_close(kal_handle{KAL_KIND_PROCESS, (child).h});
     }
-    if (channel) kal_process_channel_close(mine);
+    if (channel) kal_close(kal_handle{KAL_KIND_STREAM_OWNED, (mine).h});
 
     // The copy has ended, so only this process can still hold the write end.
     // Once it is closed, a pipe nobody wrote to reports its end at once.

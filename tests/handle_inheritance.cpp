@@ -73,7 +73,7 @@ UTest handle_inheritance_test{"handle_inheritance", [] {
     // The one stream this spawn legitimately places: the child's standard
     // input, which keeps a shell reading from it alive until told to stop.
     kal_stream mine{}, child_stdin{};
-    if (kal_process_channel(&mine, &child_stdin) != kal_ok) {
+    if (kal_process_pipe(&mine, &child_stdin) != kal_ok) {
         CloseHandle(leak_read);
         CloseHandle(leak_write);
         skip("a channel for the child's standard input could not be made");
@@ -87,8 +87,8 @@ UTest handle_inheritance_test{"handle_inheritance", [] {
     const int spawned = kal_process_spawn(&how, path, path_len, &path, &path_len, 1,
                                           nullptr, nullptr, 0, &streams, &child);
     if (spawned != kal_ok) {
-        kal_process_channel_close(mine);
-        kal_process_channel_close(child_stdin);
+        kal_close(kal_handle{KAL_KIND_STREAM_OWNED, (mine).h});
+        kal_close(kal_handle{KAL_KIND_STREAM_OWNED, (child_stdin).h});
         CloseHandle(leak_read);
         CloseHandle(leak_write);
         skip("cmd.exe could not be started (kal error " + std::to_string(spawned) + ")");
@@ -96,7 +96,7 @@ UTest handle_inheritance_test{"handle_inheritance", [] {
     // The child's own copy of its standard input. This end belongs to the
     // child now; this process keeps `mine', which is what lets it end the
     // shell later.
-    kal_process_channel_close(child_stdin);
+    kal_close(kal_handle{KAL_KIND_STREAM_OWNED, (child_stdin).h});
 
     // The handle this test made inheritable and never placed, closed here on
     // this process's side only. Whether anything else still holds it is
@@ -114,11 +114,11 @@ UTest handle_inheritance_test{"handle_inheritance", [] {
     // test whether the observation above held or not.
     const char exit_cmd[] = "exit\r\n";
     kal_stream_write(mine, exit_cmd, sizeof exit_cmd - 1);
-    kal_process_channel_close(mine);
+    kal_close(kal_handle{KAL_KIND_STREAM_OWNED, (mine).h});
     int status = 0, terminated = 0;
     if (kal_timeout_wait_process(child, 5000ull * 1000ull * 1000ull, &status, &terminated) != kal_ok)
         kal_process_terminate(child);
-    kal_process_close(child);
+    kal_close(kal_handle{KAL_KIND_PROCESS, (child).h});
     CloseHandle(leak_read);
 
     std::printf("openkal-windows: a spawn inherits only the handles it placed\n");

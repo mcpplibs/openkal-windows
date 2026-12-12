@@ -9,6 +9,8 @@
 //   K5  a started program bound to this one is placed in a job that ends it.
 #include <cstdio>
 #include <cstring>
+#include <openkal/version.h>
+#include <openkal/stream.h>
 #include <openkal/fs.h>
 #include <openkal/process.h>
 #include <openkal/types.h>
@@ -47,7 +49,7 @@ UTest links_unc_and_bound_test{"links_unc_and_bound", [] {
     check(t > 0 && std::strstr(target, "okw-target") != nullptr, "and reads back its target");
     kal_dir through{};
     check(kal_fs_open_dir(here, "okw-link", 8, &through) == kal_ok, "and reaches the directory it names");
-    if (through.h) kal_fs_close_dir(through);
+    if (through.h) kal_close(kal_handle{KAL_KIND_DIR, (through).h});
     kal_fs_remove(here, "okw-link", 8);
     kal_fs_remove(here, "okw-target", 10);
 
@@ -57,12 +59,12 @@ UTest links_unc_and_bound_test{"links_unc_and_bound", [] {
     if (net.h != 0) {
         kal_dir share{};
         const int rc = kal_fs_open_dir(net, "localhost/C$/Windows", 20, &share);
-        if (rc == kal_ok) { check(true, "this machine's administrative share is reached beneath it"); kal_fs_close_dir(share); }
+        if (rc == kal_ok) { check(true, "this machine's administrative share is reached beneath it"); kal_close(kal_handle{KAL_KIND_DIR, (share).h}); }
         else std::printf("  (the administrative share is not reachable here: %d)\n", rc);
     }
 
     // K5
-    check((kal_process_props() & KAL_PROCESS_PROP_BOUND_LIFETIME) != 0, "a bound lifetime is claimed");
+    check((kal_props(KAL_IFACE_PROCESS) & KAL_PROCESS_PROP_BOUND_LIFETIME) != 0, "a bound lifetime is claimed");
     const kal_dir sys = preopen_named("C:");
     if (sys.h != 0) {
         const char* argv[] = { "cmd", "/c", "exit 5" };
@@ -72,7 +74,7 @@ UTest links_unc_and_bound_test{"links_unc_and_bound", [] {
         const int rc = kal_process_spawn(&how, "Windows/System32/cmd.exe", 24, argv, lens, 3,
                                          nullptr, nullptr, 0, nullptr, &p);
         int status = -1, terminated = 0;
-        if (rc == kal_ok) { kal_process_wait(p, &status, &terminated); kal_process_close(p); }
+        if (rc == kal_ok) { kal_process_wait(p, &status, &terminated); kal_close(kal_handle{KAL_KIND_PROCESS, (p).h}); }
         check(rc == kal_ok && status == 5, "a program bound to this one is started and awaited");
     }
 }};

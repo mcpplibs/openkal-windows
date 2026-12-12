@@ -14,6 +14,7 @@
 // which is when its record is ended; this test attenuates without one.
 #include <cstdio>
 #include <string>
+#include <openkal/stream.h>
 #include <openkal/fs.h>
 #include <openkal/types.h>
 import mcpplibs.mtest;
@@ -62,7 +63,7 @@ UTest attenuation_returns_its_place_test{"attenuation_returns_its_place", [] {
         kal_node_info info = {};
         info.self_size = sizeof info;
         check(kal_fs_info(held, "okw-attenuation-probe.tmp", 25, 0, KAL_INFO_KIND, &info) == kal_ok, "the attenuated directory answers");
-        kal_fs_close_dir(held);
+        kal_close(kal_handle{KAL_KIND_DIR, (held).h});
     }
     check(refused == 0, "256 attenuations, each closed before the next, are all made");
 
@@ -79,7 +80,7 @@ UTest attenuation_returns_its_place_test{"attenuation_returns_its_place", [] {
     }
     std::printf("  held at once: %d\n", made);
     check(made >= 1 && made < 80, "the trees held at once are bounded");
-    for (int i = 0; i < made; ++i) kal_fs_close_dir(many[i]);
+    for (int i = 0; i < made; ++i) kal_close(kal_handle{KAL_KIND_DIR, (many[i]).h});
     {
         kal_dir_rights rights{};
         rights.self_size = sizeof rights;
@@ -87,7 +88,7 @@ UTest attenuation_returns_its_place_test{"attenuation_returns_its_place", [] {
         kal_dir again{};
         const int rc = kal_fs_dir_attenuate(cwd, &rights, &again);
         check(rc == kal_ok, "a directory is attenuated again once the held ones are closed");
-        if (rc == kal_ok) kal_fs_close_dir(again);
+        if (rc == kal_ok) kal_close(kal_handle{KAL_KIND_DIR, (again).h});
     }
 
     std::printf("openkal-windows: a closed attenuation gives its place back\n");

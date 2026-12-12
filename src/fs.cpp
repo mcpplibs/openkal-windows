@@ -1,4 +1,5 @@
 #include "win.h"
+#include "internal.h"
 #include "endpoint.h"   // whether the local family exists (0.17)
 #include "etc.h"
 #include "handle.h"
@@ -609,6 +610,46 @@ bool node_identity(void* h, kal_u64 out[2]) {
 }
 }  // namespace okw
 
+namespace {
+// A FILE WITH NO NAME (openkal 0.27, clause 7.23): a temporary file this system removes when its last
+// handle --- and so its last section --- is closed, opened sharing nothing, so no other program opens it
+// by its name; a handle duplicated into another program reaches it. A section the paging file backs
+// would need its length when it is made, before kal_fs_truncate gives one. The name is this program's,
+// a count and random bytes, so no two opens make the same one.
+int anonymous_file(kal_uintptr len, kal_file* out) {
+    if (out == nullptr || len != 0) return kal_err_invalid;
+    wchar_t path[300];
+    const DWORD n = GetTempPathW(260, path);
+    if (n == 0 || n > 260) return kal_err_not_supported;
+    static long made = 0;
+    unsigned char random[8];
+    if (const int rc = kal_random_fill(random, sizeof random); rc != kal_ok) return rc;
+    DWORD at = n;
+    const wchar_t prefix[] = L"openkal-";
+    for (const wchar_t* p = prefix; *p; ++p) path[at++] = *p;
+    auto put = [&](unsigned long v) {
+        wchar_t d[16]; int k = 0;
+        do { d[k++] = static_cast<wchar_t>(L'0' + v % 10); v /= 10; } while (v);
+        while (k) path[at++] = d[--k];
+    };
+    put(GetCurrentProcessId());
+    path[at++] = L'-';
+    put(static_cast<unsigned long>(okw::atomic::increment(&made)));
+    path[at++] = L'-';
+    for (unsigned char b : random) {
+        path[at++] = L"0123456789abcdef"[b >> 4];
+        path[at++] = L"0123456789abcdef"[b & 15];
+    }
+    path[at] = 0;
+    HANDLE h = CreateFileW(path, GENERIC_READ | GENERIC_WRITE | DELETE, 0, nullptr, CREATE_NEW,
+                           FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return okw::translate_win32(GetLastError());
+    out->h = okw::pack(h);
+    if (out->h == 0) { CloseHandle(h); return kal_err_no_memory; }
+    return kal_ok;
+}
+}  // namespace
+
 extern "C" {
 
 kal_uintptr kal_fs_preopen_count(void) { kal_uintptr n = 0; table(&n); return n; }
@@ -654,6 +695,7 @@ int kal_fs_open_dir(kal_dir base, const char* name, kal_uintptr len, kal_dir* ou
 
 int kal_fs_open(kal_dir base, const char* name, kal_uintptr len,
                 kal_uintptr flags, kal_file* out) {
+    if (flags & KAL_OPEN_ANONYMOUS) return anonymous_file(len, out);
     void* root = dir_handle(base);
     if (!root || out == nullptr || !okw::acceptable(name, len)) return kal_err_invalid;
     okw::etc::before(root);
@@ -738,7 +780,7 @@ int kal_fs_open(kal_dir base, const char* name, kal_uintptr len,
     return kal_ok;
 }
 
-void kal_fs_close_dir(kal_dir d) {
+void okw_fs_close_dir(kal_dir d) {
     void* h = dir_handle(d);
     if (!h) return;
     // Before the close, because after it the same value may already name
@@ -748,7 +790,7 @@ void kal_fs_close_dir(kal_dir d) {
     okw::retire(d.h); okw::NtClose(h);
 }
 
-void kal_fs_close_file(kal_file f) {
+void okw_fs_close_file(kal_file f) {
     void* h = file_handle(f);
     if (!h) return;
     if (okw::within_bound(h)) {
@@ -764,7 +806,7 @@ void kal_fs_close_file(kal_file f) {
 // A file's stream is the file. The environment's handle is what openkal.stream
 // holds here, so no conversion is required and none is performed --- which is a
 // property of this implementation rather than of the specification.
-kal_stream kal_fs_stream(kal_file f) {
+kal_stream okw_fs_stream(kal_file f) {
     void* h = file_handle(f);
     return kal_stream{ h ? reinterpret_cast<kal_uintptr>(h) : 0u };
 }

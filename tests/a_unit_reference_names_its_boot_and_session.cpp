@@ -9,6 +9,8 @@
 // to this program.
 #include <string>
 #include <vector>
+#include <openkal/version.h>
+#include <openkal/stream.h>
 #include <openkal/process.h>
 #include <openkal/types.h>
 import mcpplibs.mtest;
@@ -35,7 +37,7 @@ answer ask(const std::string& reference) {
     a.open = kal_process_job_open(reference.data(), reference.size(), &job);
     if (a.open == kal_ok) {
         kal_process_job_observe(job, reference.data(), reference.size(), &a.state);
-        kal_process_job_close(job);
+        kal_close(kal_handle{KAL_KIND_JOB, (job).h});
     }
     return a;
 }
@@ -43,7 +45,7 @@ answer ask(const std::string& reference) {
 }  // namespace
 
 UTest a_unit_reference_names_its_boot_and_session_test{"a_unit_reference_names_its_boot_and_session", [] {
-    expect(fatal((kal_process_props() & KAL_PROCESS_PROP_JOB_OBSERVE) != 0))
+    expect(fatal((kal_props(KAL_IFACE_PROCESS) & KAL_PROCESS_PROP_JOB_OBSERVE) != 0))
         << "this environment lets a reference be made, so observation is claimed";
 
     // This program declares the unit and is its member for the whole test.
@@ -80,5 +82,5 @@ UTest a_unit_reference_names_its_boot_and_session_test{"a_unit_reference_names_i
         const auto a = ask(joined(g));
         expect(a.open == kal_ok && a.state == KAL_JOB_OCCUPIED) << "a reference in the earlier form is answered by its name";
     }
-    kal_process_job_close(unit);
+    kal_close(kal_handle{KAL_KIND_JOB, (unit).h});
 }};

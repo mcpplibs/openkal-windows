@@ -1,4 +1,5 @@
 #include "win.h"
+#include "internal.h"
 #include <openkal/time.h>
 
 namespace {
@@ -73,7 +74,7 @@ void kal_time_sleep(kal_duration ns) {
 // The counter this environment supplies continues while the machine is
 // suspended, which the corresponding position records. That is the opposite of
 // the Linux implementation, and the difference is why the position exists.
-kal_uintptr kal_time_props(void) { return
+kal_uintptr okw_time_props(void) { return
     KAL_TIME_PROP_WALL_AVAILABLE | KAL_TIME_PROP_SLEEP_PRECISE; }
 
 }

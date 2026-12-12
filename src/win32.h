@@ -196,6 +196,11 @@ enum : DWORD {
 
     CREATE_UNICODE_ENVIRONMENT = 0x00000400u,
     OPEN_EXISTING     = 3,
+    CREATE_NEW        = 1,
+    // A file with no name (openkal 0.27, KAL_OPEN_ANONYMOUS): a temporary file
+    // removed when its last handle closes.
+    FILE_ATTRIBUTE_TEMPORARY   = 0x100,
+    FILE_FLAG_DELETE_ON_CLOSE  = 0x04000000u,
     FILE_ATTRIBUTE_NORMAL      = 0x80,
     FILE_FLAG_BACKUP_SEMANTICS = 0x02000000u,
     FILE_LIST_DIRECTORY        = 0x1,
@@ -305,7 +310,7 @@ OKW_IMPORT void   OKW_API SetLastError(DWORD);
 OKW_IMPORT DWORD  OKW_API GetFileType(HANDLE);
 OKW_IMPORT BOOL   OKW_API SetHandleInformation(HANDLE, DWORD, DWORD);
 OKW_IMPORT BOOL   OKW_API GetHandleInformation(HANDLE, DWORD*);
-// For kal_process_channel. The security attributes decide whether the ends are
+// For kal_process_pipe. The security attributes decide whether the ends are
 // inheritable, which is what makes one of them able to cross a spawn.
 OKW_IMPORT BOOL   OKW_API CreatePipe(HANDLE*, HANDLE*, SECURITY_ATTRIBUTES*, DWORD);
 // How many bytes a pipe has without taking them, which is the one readiness
@@ -366,6 +371,7 @@ OKW_IMPORT HANDLE OKW_API CreateFileW(LPCWSTR, DWORD, DWORD, SECURITY_ATTRIBUTES
 OKW_IMPORT DWORD  OKW_API GetFinalPathNameByHandleW(HANDLE, LPWSTR, DWORD, DWORD);
 OKW_IMPORT DWORD  OKW_API GetLogicalDriveStringsW(DWORD, LPWSTR);
 OKW_IMPORT DWORD  OKW_API GetCurrentDirectoryW(DWORD, LPWSTR);
+OKW_IMPORT DWORD  OKW_API GetTempPathW(DWORD, LPWSTR);
 
 OKW_IMPORT HANDLE OKW_API GetProcessHeap(void);
 OKW_IMPORT LPVOID OKW_API HeapAlloc(HANDLE, DWORD, unsigned long long);
@@ -399,7 +405,7 @@ OKW_IMPORT void OKW_API DeleteProcThreadAttributeList(LPPROC_THREAD_ATTRIBUTE_LI
 //
 // NO `SetInformationJobObject' HERE, AND ITS ABSENCE IS THE DESIGN. The limit
 // that ends members when the last handle closes --- JOB_OBJECT_LIMIT_KILL_ON_JOB_
-// CLOSE --- is exactly what must NOT be set: `kal_process_job_close' releases and
+// CLOSE --- is exactly what must NOT be set: `okw_job_close' releases and
 // does not end, because where a unit is a process group closing is releasing a
 // number. Not declaring the call is how that stays true by construction.
 OKW_IMPORT HANDLE OKW_API CreateJobObjectW(SECURITY_ATTRIBUTES*, LPCWSTR);

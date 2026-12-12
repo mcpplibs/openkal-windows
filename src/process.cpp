@@ -1,4 +1,5 @@
 #include "win.h"
+#include "internal.h"
 #include "handle.h"
 #include "rights.h"
 #include <openkal/env.h>
@@ -738,7 +739,7 @@ extern "C" {
 // the first member's identifier is reported instead.
 //
 // JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE IS DELIBERATELY NOT SET. It would make
-// `kal_process_job_close' end every member --- and closing means only releasing
+// `okw_job_close' end every member --- and closing means only releasing
 // where the unit is a number, so one operation would mean two things. Ending is
 // `kal_process_job_terminate' and nothing else is.
 int kal_process_spawn(const kal_spawn* how,
@@ -1217,7 +1218,7 @@ int kal_process_job_terminate(kal_job j) {
 
 // RELEASES AND DOES NOT END. The limit that would have ended the members on
 // the last close is deliberately not set --- see the note above kal_process_spawn.
-void kal_process_job_close(kal_job j) {
+void okw_job_close(kal_job j) {
     HANDLE h = okw::unpack(j.h);
     if (!h) return;
     AcquireSRWLockExclusive(&g_limited_lock);
@@ -1318,7 +1319,7 @@ int kal_process_job_limit(kal_job j, kal_uintptr kind, kal_u64 value) {
 // that reason and let the spawn place the far one deliberately, and this one now
 // does the same: `kal_process_spawn' marks the handles it places for the length of
 // the start (see `inheritance' above).
-int kal_process_channel(kal_stream* mine, kal_stream* theirs) {
+int kal_process_pipe(kal_stream* mine, kal_stream* theirs) {
     if (mine == nullptr || theirs == nullptr) return kal_err_invalid;
 
     SECURITY_ATTRIBUTES sa{};
@@ -1330,14 +1331,14 @@ int kal_process_channel(kal_stream* mine, kal_stream* theirs) {
         return okw::translate_win32(GetLastError());
 
     // Bare handles rather than packed ones, because openkal.stream's transfer
-    // operations take what this environment takes. kal_fs_stream reports a
+    // operations take what this environment takes. okw_fs_stream reports a
     // file's stream the same way and for the same reason.
     *mine   = kal_stream{ reinterpret_cast<kal_uintptr>(reading) };
     *theirs = kal_stream{ reinterpret_cast<kal_uintptr>(writing) };
     return kal_ok;
 }
 
-void kal_process_channel_close(kal_stream s) {
+void okw_pipe_close(kal_stream s) {
     void* h = reinterpret_cast<void*>(s.h);
     if (h == nullptr || h == INVALID_HANDLE_VALUE) return;
     // The standard streams are borrowed. Closing one through this operation
@@ -1405,7 +1406,7 @@ int kal_process_terminate(kal_process p) {
 
 // Releasing the handle does not affect the program: this environment keeps the
 // program alive independently of who holds a handle to it.
-void kal_process_close(kal_process p) {
+void okw_process_close(kal_process p) {
     switch (kind_of(p)) {
         case kind_self: return;
         case kind_bound: {
@@ -1439,10 +1440,10 @@ void kal_process_close(kal_process p) {
 //
 // BOUND_LIFETIME and STOP_REQUESTED were absent until 0.13 (K5, K3); GRANT_DIR
 // until 0.19.0 (openkal 0.23), which conveys a grant as an inherited handle.
-kal_uintptr kal_process_props(void) { return (observable_units() ? KAL_PROCESS_PROP_JOB_OBSERVE : 0u) |
+kal_uintptr okw_process_props(void) { return (observable_units() ? KAL_PROCESS_PROP_JOB_OBSERVE : 0u) |
     KAL_PROCESS_PROP_TERMINATE | KAL_PROCESS_PROP_STREAM_PASSING
   | KAL_PROCESS_PROP_EXIT_STATUS
-  | KAL_PROCESS_PROP_CHANNEL
+  | KAL_PROCESS_PROP_PIPE
   | KAL_PROCESS_PROP_JOB
   | (keeps_job_memory() ? KAL_PROCESS_PROP_JOB_USAGE | KAL_PROCESS_PROP_JOB_LIMIT_HARD : 0u)   // 0.16
   | KAL_PROCESS_PROP_BOUND_LIFETIME    // K5: a job that ends with this program
@@ -1614,14 +1615,14 @@ int kal_process_job_retire(kal_job job, const char* reference, kal_uintptr lengt
     kal_program_info info{}; info.self_size = sizeof info;
     const int described = kal_process_info(anchor,KAL_PINFO_ID|KAL_PINFO_STARTED|KAL_PINFO_ENDED,&info);
     if (described != kal_ok || info.ended || info.id != continuation->id
-        || (info.present & KAL_PINFO_STARTED) == 0 || info.started_ns != continuation->started_ns) {kal_process_close(anchor);return kal_ok;}
+        || (info.present & KAL_PINFO_STARTED) == 0 || info.started_ns != continuation->started_ns) {okw_process_close(anchor);return kal_ok;}
     BOOL member = FALSE;
-    if (!IsProcessInJob(GetCurrentProcess(),original,&member) || !member) {kal_process_close(anchor);return kal_ok;}
+    if (!IsProcessInJob(GetCurrentProcess(),original,&member) || !member) {okw_process_close(anchor);return kal_ok;}
     JOB_ACCOUNTING_ usage{};
-    if (!QueryInformationJobObject(original,JobObjectBasicAccountingInformation_,&usage,sizeof usage,nullptr)) {kal_process_close(anchor);return kal_ok;}
+    if (!QueryInformationJobObject(original,JobObjectBasicAccountingInformation_,&usage,sizeof usage,nullptr)) {okw_process_close(anchor);return kal_ok;}
     info={};info.self_size=sizeof info;
     const int final_description=kal_process_info(anchor,KAL_PINFO_ID|KAL_PINFO_STARTED|KAL_PINFO_ENDED,&info);
-    kal_process_close(anchor);
+    okw_process_close(anchor);
     if (final_description != kal_ok || info.ended || info.id != continuation->id
         || (info.present & KAL_PINFO_STARTED) == 0 || info.started_ns != continuation->started_ns) return kal_ok;
     *state = usage.ActiveProcesses == 1 ? KAL_JOB_EMPTY : usage.ActiveProcesses > 1 ? KAL_JOB_OCCUPIED : KAL_JOB_UNKNOWN;

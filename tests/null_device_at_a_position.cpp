@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 #include "../src/win32.h"
+#include <openkal/version.h>
 #include <openkal/fs.h>
 #include <openkal/process.h>
 #include <openkal/stream.h>
@@ -84,7 +85,7 @@ UTest null_device_at_a_position_test{"null_device_at_a_position", [] {
     if (!locate_self(&volume, self, sizeof self)) {
         skip("this program's own name could not be expressed against a volume");
     }
-    check((kal_process_props() & KAL_PROCESS_PROP_NULL_STREAMS) != 0, "the null device is claimed");
+    check((kal_props(KAL_IFACE_PROCESS) & KAL_PROCESS_PROP_NULL_STREAMS) != 0, "the null device is claimed");
 
     const std::vector<std::string> command = child_command("null");
     std::vector<const char*> args;
@@ -99,7 +100,7 @@ UTest null_device_at_a_position_test{"null_device_at_a_position", [] {
         if (spawned == kal_ok) {
             if (kal_timeout_wait_process(child, kBound, &status, &terminated) != kal_ok)
                 kal_process_terminate(child);
-            kal_process_close(child);
+            kal_close(kal_handle{KAL_KIND_PROCESS, (child).h});
         }
         return spawned;
     };
@@ -115,15 +116,15 @@ UTest null_device_at_a_position_test{"null_device_at_a_position", [] {
     check(handles() == before, "the caller holds no handle for the device afterwards");
 
     kal_stream mine{}, theirs{};
-    if (kal_process_channel(&mine, &theirs) == kal_ok) {
+    if (kal_process_pipe(&mine, &theirs) == kal_ok) {
         const kal_spawn_streams placed{ kal_stream{0}, theirs, kal_stream{0} };
         const kal_spawn out_null{ volume, volume, nullptr, nullptr, 0, KAL_SPAWN_NULL_OUT };
         kal_process p{};
         check(kal_process_spawn(&out_null, self, std::strlen(self), args.data(), lens.data(), args.size(),
                                 nullptr, nullptr, 0, &placed, &p) == kal_err_invalid,
               "the null device beside a placed stream at one position is refused");
-        kal_process_channel_close(theirs);
-        kal_process_channel_close(mine);
+        kal_close(kal_handle{KAL_KIND_STREAM_OWNED, (theirs).h});
+        kal_close(kal_handle{KAL_KIND_STREAM_OWNED, (mine).h});
     }
 
     std::printf("openkal-windows: the null device at a position\n");

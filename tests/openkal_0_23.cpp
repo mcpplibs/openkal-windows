@@ -18,6 +18,7 @@
 #include <vector>
 #include "../src/win32.h"
 #include "../src/handle.h"
+#include <openkal/version.h>
 #include <openkal/abort.h>
 #include <openkal/env.h>
 #include <openkal/exec.h>
@@ -87,7 +88,7 @@ int start(kal_dir volume, const char* errand, const kal_preopen* grants, kal_uin
         return -1;
     int status = -1, terminated = 0;
     kal_process_wait(p, &status, &terminated);
-    kal_process_close(p);
+    kal_close(kal_handle{KAL_KIND_PROCESS, (p).h});
     return terminated ? -2 : status;
 }
 
@@ -118,7 +119,7 @@ child read_granted{"read", [](std::vector<std::string>) -> int {
     kal_dir d = by_name("/granted");
     kal_file f{};
     if (kal_fs_open(d, "present.txt", 11, KAL_OPEN_READ, &f) != kal_ok) kal_exit(52);
-    kal_fs_close_file(f);
+    kal_close(kal_handle{KAL_KIND_FILE, (f).h});
     kal_node_info i{}; i.self_size = sizeof i;
     kal_fs_info(d, "absent.txt", 10, 0, KAL_INFO_KIND, &i);
     kal_exit(0);
@@ -164,13 +165,13 @@ UTest openkal_0_23_test{"openkal_0_23", [] {
     {
         kal_file f{};
         if (kal_fs_open(dir, "present.txt", 11, KAL_OPEN_WRITE | KAL_OPEN_CREATE | KAL_OPEN_TRUNCATE, &f) == kal_ok) {
-            kal_stream_write(kal_fs_stream(f), "x", 1);
-            kal_fs_close_file(f);
+            kal_stream_write(kal_stream_of(kal_handle{KAL_KIND_FILE, (f).h}), "x", 1);
+            kal_close(kal_handle{KAL_KIND_FILE, (f).h});
         }
     }
 
     // GRANTS.
-    check((kal_process_props() & KAL_PROCESS_PROP_GRANT_DIR) != 0, "the directory grant is claimed");
+    check((kal_props(KAL_IFACE_PROCESS) & KAL_PROCESS_PROP_GRANT_DIR) != 0, "the directory grant is claimed");
     {
         const kal_preopen grants[2] = { { dir, "/granted", 8 }, { volume, g_volume_name, 2 } };
         check(start(volume, "grants", grants, 2, 0) == 0,
@@ -190,15 +191,15 @@ UTest openkal_0_23_test{"openkal_0_23", [] {
         check(kal_fs_dir_attenuate(dir, &rights, &rd) == kal_ok, "the directory is attenuated, recorded");
         const kal_preopen grants[2] = { { rd, "/granted", 8 }, { volume, g_volume_name, 2 } };
         check(start(volume, "read", grants, 2, 0) == 0, "a program granted the recorded handle reads through it");
-        kal_fs_close_dir(rd);
-        kal_fs_close_file(rec);
+        kal_close(kal_handle{KAL_KIND_DIR, (rd).h});
+        kal_close(kal_handle{KAL_KIND_FILE, (rec).h});
         char buf[4096] = {};
         long got = 0;
         kal_file r{};
         if (kal_fs_open(dir, "record", 6, KAL_OPEN_READ, &r) == kal_ok) {
-            const kal_intptr n = kal_stream_read(kal_fs_stream(r), buf, sizeof buf);
+            const kal_intptr n = kal_stream_read(kal_stream_of(kal_handle{KAL_KIND_FILE, (r).h}), buf, sizeof buf);
             got = n > 0 ? static_cast<long>(n) : 0;
-            kal_fs_close_file(r);
+            kal_close(kal_handle{KAL_KIND_FILE, (r).h});
         }
         check(holds(buf, got, "rpresent.txt"), "the started program's read is in its caller's record");
         check(holds(buf, got, "aabsent.txt"), "and so is the name it found absent");
@@ -206,14 +207,14 @@ UTest openkal_0_23_test{"openkal_0_23", [] {
     }
 
     // A PART OF A REGION THAT IS A FILE'S.
-    if (kal_exec_props() & KAL_EXEC_PROP_FILE) {
+    if (kal_props(KAL_IFACE_EXEC) & KAL_EXEC_PROP_FILE) {
         constexpr kal_uintptr block = 65536;
         kal_file f{};
         bool written = kal_fs_open(dir, "part.bin", 8, KAL_OPEN_WRITE | KAL_OPEN_CREATE | KAL_OPEN_TRUNCATE, &f) == kal_ok;
         static unsigned char bytes[block];
         for (kal_uintptr i = 0; i < block; ++i) bytes[i] = static_cast<unsigned char>(i * 7 + 1);
-        written = written && kal_stream_write(kal_fs_stream(f), bytes, block) == static_cast<kal_intptr>(block);
-        if (f.h) kal_fs_close_file(f);
+        written = written && kal_stream_write(kal_stream_of(kal_handle{KAL_KIND_FILE, (f).h}), bytes, block) == static_cast<kal_intptr>(block);
+        if (f.h) kal_close(kal_handle{KAL_KIND_FILE, (f).h});
         kal_file rf{};
         auto* r = static_cast<unsigned char*>(kal_exec_alloc(3 * block));
         if (written && r && kal_fs_open(dir, "part.bin", 8, KAL_OPEN_READ, &rf) == kal_ok) {
@@ -231,7 +232,7 @@ UTest openkal_0_23_test{"openkal_0_23", [] {
             check(rest, "and the rest of the region holds what was written to it");
             check(kal_exec_seal_part(r, 0, 3 * block, 0) == kal_ok && r[0] == 3 && r[2 * block] == 5,
                   "the region is sealed across its views, and reads as before");
-            kal_fs_close_file(rf);
+            kal_close(kal_handle{KAL_KIND_FILE, (rf).h});
         }
         if (r) kal_exec_free(r, 3 * block);
         kal_fs_remove(dir, "part.bin", 8);
@@ -254,10 +255,10 @@ UTest openkal_0_23_test{"openkal_0_23", [] {
     // A FAULT.
     {
         kal_stream mine{}, theirs{};
-        if (kal_process_channel(&mine, &theirs) == kal_ok) {
+        if (kal_process_pipe(&mine, &theirs) == kal_ok) {
             const kal_spawn_streams streams{ {0}, {0}, theirs };
             const int s = start(volume, "fault", nullptr, 0, 0, &streams, true);
-            kal_process_channel_close(theirs);
+            kal_close(kal_handle{KAL_KIND_STREAM_OWNED, (theirs).h});
             static char report[16384];
             kal_uintptr have = 0;
             for (;;) {
@@ -265,7 +266,7 @@ UTest openkal_0_23_test{"openkal_0_23", [] {
                 if (r <= 0) break;
                 have += static_cast<kal_uintptr>(r);
             }
-            kal_process_channel_close(mine);
+            kal_close(kal_handle{KAL_KIND_STREAM_OWNED, (mine).h});
             report[have] = '\0';
             check(s == -2, "a program that faults is reported as ended by the system");
             check(std::strstr(report, "openkal: fault: ") != nullptr && std::strstr(report, "openkal:   #0 ") != nullptr,
@@ -281,7 +282,7 @@ UTest openkal_0_23_test{"openkal_0_23", [] {
 
     kal_fs_remove(dir, "present.txt", 11);
     kal_fs_remove(dir, "record", 6);
-    kal_fs_close_dir(dir);
+    kal_close(kal_handle{KAL_KIND_DIR, (dir).h});
     kal_fs_remove(volume, tmp, length(tmp));
     std::printf("openkal-windows: openkal 0.23\n");
 }};

@@ -21,6 +21,7 @@
 // proves nothing. The row that proves it is a 26100 build, which CI has.
 #include <cstdio>
 #include <string>
+#include <openkal/stream.h>
 #include <openkal/fs.h>
 #include <openkal/types.h>
 import mcpplibs.mtest;
@@ -82,7 +83,7 @@ UTest one_identity_for_a_node_test{"one_identity_for_a_node", [] {
                         round, static_cast<unsigned long long>(named.identity[0]), static_cast<unsigned long long>(named.identity[1]));
             check(same(opened[i], named), "an open file is the node its name refers to");
         }
-        kal_fs_close_file(f);
+        kal_close(kal_handle{KAL_KIND_FILE, (f).h});
 
         kal_node_info after = {};
         after.self_size = sizeof after;
@@ -106,7 +107,7 @@ UTest one_identity_for_a_node_test{"one_identity_for_a_node", [] {
             check(kal_fs_file_info(f, KAL_INFO_ALL, &o) == kal_ok, "the open file answers");
             check(kal_fs_info(cwd, inner, sizeof inner - 1, 0, KAL_INFO_ALL, &n) == kal_ok, "its name of two components answers");
             check(same(o, n), "a name of several components is the node that was opened");
-            kal_fs_close_file(f);
+            kal_close(kal_handle{KAL_KIND_FILE, (f).h});
             kal_fs_remove(cwd, inner, sizeof inner - 1);
         }
         kal_fs_remove(cwd, dir, sizeof dir - 1);

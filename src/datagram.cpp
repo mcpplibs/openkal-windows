@@ -1,4 +1,5 @@
 #include "win.h"
+#include "internal.h"
 #include "endpoint.h"
 #include <openkal/datagram.h>
 
@@ -211,7 +212,7 @@ kal_intptr kal_datagram_recv_from(kal_datagram d, void* buf, kal_uintptr len,
     return static_cast<kal_intptr>(got);
 }
 
-void kal_datagram_close(kal_datagram d) {
+void okw_datagram_close(kal_datagram d) {
     const SOCKET s = socket_of(d);
     if (bad(s)) return;
     okw::retire(d.h);
@@ -222,6 +223,6 @@ void kal_datagram_close(kal_datagram d) {
 // been set, and this interface has no operation that would set it; a word
 // claiming a facility no operation reaches is the disagreement clause 6.2 exists
 // to prevent.
-kal_uintptr kal_datagram_props(void) { return KAL_DGRAM_PROP_IPV6; }
+kal_uintptr okw_datagram_props(void) { return KAL_DGRAM_PROP_IPV6; }
 
 }  // extern "C"

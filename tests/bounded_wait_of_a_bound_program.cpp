@@ -7,6 +7,7 @@
 // reports its status once it has ended.
 #include <cstdio>
 #include <cstring>
+#include <openkal/version.h>
 #include <openkal/fs.h>
 #include <openkal/process.h>
 #include <openkal/timeout.h>
@@ -45,7 +46,7 @@ int start(const char* command, kal_process* p) {
 }  // namespace
 
 UTest bounded_wait_of_a_bound_program_test{"bounded_wait_of_a_bound_program", [] {
-    if ((kal_process_props() & KAL_PROCESS_PROP_BOUND_LIFETIME) == 0) {
+    if ((kal_props(KAL_IFACE_PROCESS) & KAL_PROCESS_PROP_BOUND_LIFETIME) == 0) {
         skip("no bound lifetime here; nothing to observe");
     }
     kal_process slow{};

@@ -17,7 +17,7 @@ using namespace mcpplibs::mtest;
 
 UTest bounded_read_of_an_idle_pipe_test{"bounded_read_of_an_idle_pipe", [] {
     kal_stream mine{}, theirs{};
-    if (kal_process_channel(&mine, &theirs) != kal_ok) {
+    if (kal_process_pipe(&mine, &theirs) != kal_ok) {
         fail("a channel is made");
         return;
     }
@@ -25,8 +25,8 @@ UTest bounded_read_of_an_idle_pipe_test{"bounded_read_of_an_idle_pipe", [] {
     const kal_duration started = kal_time_monotonic();
     const kal_intptr n = kal_timeout_read(mine, &byte, 1, 100000000ull /* 100 ms */);
     const kal_duration took = kal_time_monotonic() - started;
-    kal_process_channel_close(theirs);
-    kal_process_channel_close(mine);
+    kal_close(kal_handle{KAL_KIND_STREAM_OWNED, (theirs).h});
+    kal_close(kal_handle{KAL_KIND_STREAM_OWNED, (mine).h});
     expect(n == -kal_err_again) << "a bounded read of an idle pipe expires (it answered " << static_cast<long long>(n) << ")";
     expect(took <= 400000000ull) << "it expires near its bound (100 ms asked, "
                                  << static_cast<unsigned long long>(took / 1000000ull) << " ms taken)";

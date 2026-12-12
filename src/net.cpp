@@ -1,6 +1,7 @@
 #include "win.h"
+#include "internal.h"
 #include "endpoint.h"
-#include <openkal/net.h>
+#include <openkal/link.h>
 #include <openkal/memory.h>
 
 namespace okw {
@@ -44,7 +45,7 @@ bool read_ended(SOCKET s) {
 // openkal.net upon this system's network interface.
 //
 // A CONNECTION IS AN OWNED HANDLE AND THE STREAM IS BORROWED FROM IT, exactly as
-// kal_file and kal_fs_stream are here. The owned handle carries a generation so
+// kal_file and okw_fs_stream are here. The owned handle carries a generation so
 // that a released one stops being valid, which clause 7.2 requires; the stream
 // it yields is the socket itself, because a socket IS a handle on this system
 // and openkal.stream's operations here are `ReadFile' and `WriteFile'.
@@ -65,8 +66,8 @@ bool read_ended(SOCKET s) {
 
 namespace {
 
-SOCKET socket_of(kal_net_conn c)     { return okw::unpack_socket(c.h); }
-SOCKET socket_of(kal_net_listener l) { return okw::unpack_socket(l.h); }
+SOCKET socket_of(kal_link c)     { return okw::unpack_socket(c.h); }
+SOCKET socket_of(kal_listener l) { return okw::unpack_socket(l.h); }
 
 bool bad(SOCKET s) { return s == INVALID_SOCKET; }
 
@@ -140,17 +141,17 @@ int at_name(kal_dir base, const char* name, kal_uintptr len, bool listen, kal_ui
 
 extern "C" {
 
-int kal_net_listen_at(kal_dir base, const char* name, kal_uintptr len, kal_net_listener* out) {
+int okw_net_listen_at(kal_dir base, const char* name, kal_uintptr len, kal_listener* out) {
     if (out == nullptr) return kal_err_invalid;
     return at_name(base, name, len, true, out->h);
 }
 
-int kal_net_connect_at(kal_dir base, const char* name, kal_uintptr len, kal_net_conn* out) {
+int okw_net_connect_at(kal_dir base, const char* name, kal_uintptr len, kal_link* out) {
     if (out == nullptr) return kal_err_invalid;
     return at_name(base, name, len, false, out->h);
 }
 
-int kal_net_connect(const kal_endpoint* to, kal_net_conn* out) {
+int okw_net_connect(const kal_endpoint* to, kal_link* out) {
     if (to == nullptr || out == nullptr) return kal_err_invalid;
     const int family = okw::family_of(*to);
     if (family < 0) return kal_err_invalid;
@@ -175,7 +176,7 @@ int kal_net_connect(const kal_endpoint* to, kal_net_conn* out) {
     return kal_ok;
 }
 
-int kal_net_listen(const kal_endpoint* local, kal_net_listener* out) {
+int okw_net_listen(const kal_endpoint* local, kal_listener* out) {
     if (local == nullptr || out == nullptr) return kal_err_invalid;
     const int family = okw::family_of(*local);
     if (family < 0) return kal_err_invalid;
@@ -222,7 +223,7 @@ int kal_net_listen(const kal_endpoint* local, kal_net_listener* out) {
     return kal_ok;
 }
 
-int kal_net_accept(kal_net_listener l, kal_net_conn* out) {
+int okw_net_accept(kal_listener l, kal_link* out) {
     if (out == nullptr) return kal_err_invalid;
     const SOCKET s = socket_of(l);
     if (bad(s)) return kal_err_invalid;
@@ -240,27 +241,27 @@ int kal_net_accept(kal_net_listener l, kal_net_conn* out) {
     return kal_ok;
 }
 
-kal_stream kal_net_stream(kal_net_conn c) {
-    // The socket itself, for the reason kal_fs_stream gives: openkal.stream's
+kal_stream okw_net_stream(kal_link c) {
+    // The socket itself, for the reason okw_fs_stream gives: openkal.stream's
     // operations take whatever this system's transfer calls take, and a packed
     // word is not that.
     const SOCKET s = socket_of(c);
     return kal_stream{ bad(s) ? 0u : static_cast<kal_uintptr>(s) };
 }
 
-int kal_net_peer(kal_net_conn c, kal_endpoint* out) {
+int okw_net_peer(kal_link c, kal_endpoint* out) {
     return report_address(true, socket_of(c), out);
 }
 
-int kal_net_local(kal_net_conn c, kal_endpoint* out) {
+int okw_net_local(kal_link c, kal_endpoint* out) {
     return report_address(false, socket_of(c), out);
 }
 
-int kal_net_listener_local(kal_net_listener l, kal_endpoint* out) {
+int okw_net_listener_local(kal_listener l, kal_endpoint* out) {
     return report_address(false, socket_of(l), out);
 }
 
-int kal_net_shutdown(kal_net_conn c, int direction) {
+int okw_net_shutdown(kal_link c, int direction) {
     const SOCKET s = socket_of(c);
     if (bad(s)) return kal_err_invalid;
 
@@ -292,7 +293,7 @@ int kal_net_shutdown(kal_net_conn c, int direction) {
     return kal_ok;
 }
 
-void kal_net_close(kal_net_conn c) {
+void okw_net_close(kal_link c) {
     const SOCKET s = socket_of(c);
     if (bad(s)) return;
     okw::note_read_ended(s, false);   // the number may be given to another socket
@@ -300,7 +301,7 @@ void kal_net_close(kal_net_conn c) {
     if (auto* n = net()) n->close(s);
 }
 
-void kal_net_close_listener(kal_net_listener l) {
+void okw_net_close_listener(kal_listener l) {
     const SOCKET s = socket_of(l);
     if (bad(s)) return;
     okw::retire(l.h);
@@ -309,6 +310,6 @@ void kal_net_close_listener(kal_net_listener l) {
 
 // Both positions hold on this system: it speaks IPv6, and its `shutdown' ends
 // transfer in one direction while the other continues.
-kal_uintptr kal_net_props(void) { return KAL_NET_PROP_IPV6 | KAL_NET_PROP_HALFCLOSE; }
+kal_uintptr okw_net_props(void) { return KAL_LINK_PROP_IPV6 | KAL_LINK_PROP_HALFCLOSE; }
 
 }  // extern "C"

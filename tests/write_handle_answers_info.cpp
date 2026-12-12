@@ -26,6 +26,7 @@
 // opinion about it.
 #include <cstdio>
 #include <string>
+#include <openkal/stream.h>
 #include <openkal/fs.h>
 #include <openkal/types.h>
 import mcpplibs.mtest;
@@ -87,7 +88,7 @@ UTest write_handle_answers_info_test{"write_handle_answers_info", [] {
         check(info.kind == kal_node_file, "the kind is a regular file");
     }
 
-    kal_fs_close_file(f);
+    kal_close(kal_handle{KAL_KIND_FILE, (f).h});
     kal_fs_remove(cwd, name, len);
 
     std::printf("openkal-windows: a write-only handle answers for itself\n");
