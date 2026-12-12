@@ -420,7 +420,7 @@ jobs:
       - name: Install wine
         run: |
           sudo dpkg --add-architecture i386
-          sudo apt-get update -qq
+          sudo apt-get update -qq > /dev/null 2>&1 || echo "::warning::a package list could not be read (a third-party repository of the runner image); the install below uses what was read"
           # Which package carries it and what the program is called differ
           # between distributions and between releases of one, so both are
           # tried and the name that exists is the one used. A script that names
