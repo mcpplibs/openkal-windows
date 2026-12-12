@@ -15,7 +15,7 @@ kal_u64 kal_interfaces(void) {
     return KAL_IFACE_ABORT  | KAL_IFACE_STREAM   | KAL_IFACE_MEMORY
          | KAL_IFACE_ENV    | KAL_IFACE_TIME     | KAL_IFACE_RANDOM
          | KAL_IFACE_FS     | KAL_IFACE_PROCESS  | KAL_IFACE_TASK
-         | KAL_IFACE_EXEC   | KAL_IFACE_TERMINAL | KAL_IFACE_LINK
+         | KAL_IFACE_EXEC   | KAL_IFACE_TERMINAL | KAL_IFACE_CONN
          | KAL_IFACE_DATAGRAM | KAL_IFACE_TIMEOUT  | KAL_IFACE_MAP
          | KAL_IFACE_REGION
          // openkal.prof and openkal.debug for a program of this environment
@@ -36,9 +36,9 @@ kal_uintptr kal_props(kal_u64 iface) {
     if (iface == KAL_IFACE_PROF)     return okw_prof_props();
     if (iface == KAL_IFACE_DEBUG)    return okw_debug_props();
     if (iface == KAL_IFACE_DATAGRAM) return okw_datagram_props();
-    // A link reaches an address. No program of this system carries handles beside a stream's bytes,
-    // so KAL_LINK_PROP_STREAM_HANDLES is withheld and that shape is refused (clause 7.22).
-    if (iface == KAL_IFACE_LINK)     return okw_net_props() | KAL_LINK_PROP_ADDRESS;
+    // A connection reaches an address. No program of this system carries handles beside a stream's bytes,
+    // so KAL_CONN_PROP_STREAM_HANDLES is withheld and that shape is refused (clause 7.22).
+    if (iface == KAL_IFACE_CONN)     return okw_net_props() | KAL_CONN_PROP_ADDRESS;
     return 0;
 }
 

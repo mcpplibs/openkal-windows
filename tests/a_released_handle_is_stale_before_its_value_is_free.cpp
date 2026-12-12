@@ -12,7 +12,7 @@
 // this one opens, reads and closes a file. Every read returns the file.
 #include <cstring>
 #include <openkal/fs.h>
-#include <openkal/link.h>
+#include <openkal/conn.h>
 #include <openkal/stream.h>
 #include <openkal/task.h>
 #include <openkal/time.h>
@@ -25,13 +25,13 @@ namespace {
 // A stream link at an endpoint (openkal 0.27), in the C form.
 int listen_at(const kal_endpoint* e, kal_listener* out) {
     const kal_place p{ sizeof(kal_place), kal_dir{}, nullptr, 0, e };
-    return kal_link_listen(0, &p, out);
+    return kal_conn_listen(0, &p, out);
 }
-int connect_to(const kal_endpoint* e, kal_link* out) {
+int connect_to(const kal_endpoint* e, kal_conn* out) {
     const kal_place p{ sizeof(kal_place), kal_dir{}, nullptr, 0, e };
-    return kal_link_connect(0, &p, out);
+    return kal_conn_open(0, &p, out);
 }
-void close_link(kal_link l) { kal_close(kal_handle{ KAL_KIND_LINK, l.h }); }
+void close_conn(kal_conn l) { kal_close(kal_handle{ KAL_KIND_CONN, l.h }); }
 }  // namespace
 
 namespace {
@@ -46,10 +46,10 @@ kal_endpoint g_at{};
 
 void accepting(void*) {
     for (;;) {
-        kal_link c{};
-        if (kal_link_accept(g_listener, &c) != kal_ok) break;
-        kal_stream_write(kal_stream_of(kal_handle{ KAL_KIND_LINK, c.h }), "okw", 3);
-        close_link(c);
+        kal_conn c{};
+        if (kal_conn_accept(g_listener, &c) != kal_ok) break;
+        kal_stream_write(kal_stream_of(kal_handle{ KAL_KIND_CONN, c.h }), "okw", 3);
+        close_conn(c);
         g_served = g_served + 1;
         if (g_stop) break;
     }
@@ -57,12 +57,12 @@ void accepting(void*) {
 
 void connecting(void*) {
     while (!g_stop) {
-        kal_link c{};
-        if (connect_to(&g_at, &c) == kal_ok) close_link(c);
+        kal_conn c{};
+        if (connect_to(&g_at, &c) == kal_ok) close_conn(c);
     }
     // One more, so the accepting context leaves its wait and sees the word.
-    kal_link last{};
-    if (connect_to(&g_at, &last) == kal_ok) close_link(last);
+    kal_conn last{};
+    if (connect_to(&g_at, &last) == kal_ok) close_conn(last);
 }
 
 }  // namespace
@@ -83,7 +83,7 @@ UTest a_released_handle_is_stale_before_its_value_is_free{
     kal_endpoint any{};
     any.addr[0] = 127; any.addr[3] = 1; any.addr_len = 4;
     expect(fatal(listen_at(&any, &g_listener) == kal_ok));
-    expect(fatal(kal_link_endpoint(kal_handle{ KAL_KIND_LISTENER, g_listener.h }, KAL_LINK_LOCAL, &g_at) == kal_ok));
+    expect(fatal(kal_conn_endpoint(kal_handle{ KAL_KIND_LISTENER, g_listener.h }, KAL_CONN_LOCAL, &g_at) == kal_ok));
 
     kal_task a{}, b{};
     expect(fatal(kal_task_start(accepting, nullptr, &a) == kal_ok));

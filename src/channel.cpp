@@ -1,5 +1,5 @@
-// openkal.link's message shapes (openkal 0.27, clause 7.22; the channel of 0.26.3), as this system
-// does it. link.cpp dispatches here.
+// openkal.conn's message shapes (openkal 0.27, clause 7.22; the channel of 0.26.3), as this system
+// does it. conn.cpp dispatches here.
 //
 // A PAIR OF MESSAGE-MODE PIPES. A message is one write, read as one message;
 // a read that stops short of it leaves the rest to the next read of the same
@@ -24,7 +24,7 @@
 #include "win.h"
 #include "internal.h"
 #include "handle.h"
-#include <openkal/link.h>
+#include <openkal/conn.h>
 #include <openkal/fs.h>
 #include <openkal/memory.h>
 #include <openkal/random.h>
@@ -56,9 +56,9 @@ HANDLE handle_of(const kal_handle& c) {
         case KAL_KIND_STREAM_OWNED: return reinterpret_cast<HANDLE>(c.h);   // a stream is the handle itself
         case KAL_KIND_DIR:
         case KAL_KIND_FILE:    return static_cast<HANDLE>(okw::unpack(c.h));
-        case KAL_KIND_LINK: {   // a message-shaped link; a stream-shaped one travels as its stream
-            if (!okw::message_link(c.h)) return nullptr;
-            HANDLE h = static_cast<HANDLE>(okw::unpack(okw::link_word(c.h)));
+        case KAL_KIND_CONN: {   // a message-shaped connection; a stream-shaped one travels as its stream
+            if (!okw::message_conn(c.h)) return nullptr;
+            HANDLE h = static_cast<HANDLE>(okw::unpack(okw::conn_word(c.h)));
             return is_channel(h) ? h : nullptr;
         }
         default:                return nullptr;
@@ -71,12 +71,12 @@ kal_uintptr kind_received(kal_uintptr kind) {
     return kind == KAL_KIND_STREAM || kind == KAL_KIND_STREAM_OWNED ? KAL_KIND_STREAM_OWNED : kind;
 }
 
-// The word a received handle becomes: a stream is the handle itself, a link a message-shaped one's word,
+// The word a received handle becomes: a stream is the handle itself, a connection a message-shaped one's word,
 // every other kind a packed handle.
 kal_uintptr word_of(kal_uintptr kind, HANDLE h) {
     if (kind_received(kind) == KAL_KIND_STREAM_OWNED) return reinterpret_cast<kal_uintptr>(h);
     const kal_uintptr w = okw::pack(h);
-    return kind == KAL_KIND_LINK && w != 0 ? w | okw::kMessageLink : w;
+    return kind == KAL_KIND_CONN && w != 0 ? w | okw::kMessageConn : w;
 }
 
 // "\\.\pipe\openkal-channel-<process>-<count>", unique while this program runs.
@@ -102,7 +102,7 @@ void pipe_name(wchar_t* out) {
 
 extern "C" {
 
-int okw_channel_pair(kal_link* a, kal_link* b) {
+int okw_channel_pair(kal_conn* a, kal_conn* b) {
     if (a == nullptr || b == nullptr) return kal_err_invalid;
     wchar_t name[64];
     pipe_name(name);
@@ -123,12 +123,12 @@ int okw_channel_pair(kal_link* a, kal_link* b) {
         CloseHandle(server);
         return okw::translate_win32(e);
     }
-    *a = kal_link{ okw::pack(server) };
-    *b = kal_link{ okw::pack(client) };
+    *a = kal_conn{ okw::pack(server) };
+    *b = kal_conn{ okw::pack(client) };
     return kal_ok;
 }
 
-int okw_channel_send(kal_link c, const void* bytes, kal_uintptr len,
+int okw_channel_send(kal_conn c, const void* bytes, kal_uintptr len,
                      const kal_handle* handles, kal_uintptr count) {
     HANDLE pipe = static_cast<HANDLE>(okw::unpack(c.h));
     if (!pipe || (len > 0 && bytes == nullptr) || (count > 0 && handles == nullptr)) return kal_err_invalid;
@@ -169,7 +169,7 @@ int okw_channel_send(kal_link c, const void* bytes, kal_uintptr len,
     return written == head + len ? kal_ok : kal_err_io;
 }
 
-int okw_channel_receive(kal_link c, void* bytes, kal_uintptr room, kal_uintptr* len,
+int okw_channel_receive(kal_conn c, void* bytes, kal_uintptr room, kal_uintptr* len,
                         kal_handle* handles, kal_uintptr slots, kal_uintptr* count) {
     HANDLE pipe = static_cast<HANDLE>(okw::unpack(c.h));
     if (!pipe || len == nullptr || count == nullptr || (room > 0 && bytes == nullptr)
@@ -223,7 +223,7 @@ int okw_channel_receive(kal_link c, void* bytes, kal_uintptr room, kal_uintptr* 
             for (kal_uintptr k = 0; k < i; ++k)
                 CloseHandle(handles[k].kind == KAL_KIND_STREAM_OWNED
                                 ? reinterpret_cast<HANDLE>(handles[k].h)
-                                : static_cast<HANDLE>(okw::unpack(okw::link_word(handles[k].h))));
+                                : static_cast<HANDLE>(okw::unpack(okw::conn_word(handles[k].h))));
             break;
         }
         handles[i] = kal_handle{ kind_received(kind), word_of(kind, mine) };
@@ -232,7 +232,7 @@ int okw_channel_receive(kal_link c, void* bytes, kal_uintptr room, kal_uintptr* 
     return rc;
 }
 
-void okw_channel_close(kal_link c) {
+void okw_channel_close(kal_conn c) {
     HANDLE pipe = static_cast<HANDLE>(okw::unpack(c.h));
     if (!pipe) return;
     okw::retire(c.h);
@@ -246,15 +246,15 @@ int okw_channel_limits(kal_uintptr* bytes, kal_uintptr* handles) {
     return kal_ok;
 }
 
-kal_stream okw_channel_stream(kal_link c) {
+kal_stream okw_channel_stream(kal_conn c) {
     return kal_stream{ reinterpret_cast<kal_uintptr>(okw::unpack(c.h)) };
 }
 
-int okw_channel_adopt(kal_stream s, kal_link* out) {
+int okw_channel_adopt(kal_stream s, kal_conn* out) {
     if (out == nullptr) return kal_err_invalid;
     HANDLE h = reinterpret_cast<HANDLE>(s.h);
     if (!is_channel(h)) return kal_err_invalid;
-    *out = kal_link{ okw::pack(h) };
+    *out = kal_conn{ okw::pack(h) };
     return kal_ok;
 }
 
@@ -349,7 +349,7 @@ int okw_channel_listen_at(kal_dir base, const char* name, kal_uintptr len, kal_l
     return kal_ok;
 }
 
-int okw_channel_accept(kal_listener lh, kal_link* out) {
+int okw_channel_accept(kal_listener lh, kal_conn* out) {
     auto* l = reinterpret_cast<listener_state*>(lh.h);
     if (l == nullptr || out == nullptr) return kal_err_invalid;
     if (l->waiting == nullptr) return kal_err_io;        // the next instance could not be made
@@ -364,7 +364,7 @@ int okw_channel_accept(kal_listener lh, kal_link* out) {
     // finds the pipe busy and waits rather than finding no pipe.
     l->waiting = instance(l->name, false);
     if (l->waiting == INVALID_HANDLE_VALUE) l->waiting = nullptr;
-    *out = kal_link{ okw::pack(accepted) };
+    *out = kal_conn{ okw::pack(accepted) };
     if (out->h == 0) {
         CloseHandle(accepted);
         return kal_err_no_memory;
@@ -372,7 +372,7 @@ int okw_channel_accept(kal_listener lh, kal_link* out) {
     return kal_ok;
 }
 
-int okw_channel_connect_at(kal_dir base, const char* name, kal_uintptr len, kal_link* out) {
+int okw_channel_connect_at(kal_dir base, const char* name, kal_uintptr len, kal_conn* out) {
     if (out == nullptr || name == nullptr || len == 0) return kal_err_invalid;
     for (kal_uintptr i = 0; i < len; ++i) if (name[i] == '/' || name[i] == '\\') return kal_err_invalid;
     if ((kal_fs_props(base) & KAL_FS_PROP_LOCAL_ENDPOINT) == 0) return kal_err_not_supported;
@@ -394,7 +394,7 @@ int okw_channel_connect_at(kal_dir base, const char* name, kal_uintptr len, kal_
                 CloseHandle(h);
                 return okw::translate_win32(e);
             }
-            *out = kal_link{ okw::pack(h) };
+            *out = kal_conn{ okw::pack(h) };
             if (out->h == 0) {
                 CloseHandle(h);
                 return kal_err_no_memory;

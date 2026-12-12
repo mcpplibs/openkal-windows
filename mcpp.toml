@@ -56,7 +56,7 @@ provides-interfaces = [
     "openkal.task",
     "openkal.exec",
     "openkal.terminal",
-    "openkal.link",
+    "openkal.conn",
     "openkal.datagram",
     "openkal.timeout",
     "openkal.map",

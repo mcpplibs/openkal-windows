@@ -16,7 +16,7 @@
 #include <openkal/process.h>
 #include <openkal/stream.h>
 #include <openkal/types.h>
-#include <openkal/link.h>
+#include <openkal/conn.h>
 #include <openkal/version.h>
 import mcpplibs.mtest;
 
@@ -76,28 +76,28 @@ constexpr kal_uintptr kNulls = KAL_SPAWN_NULL_IN | KAL_SPAWN_NULL_OUT | KAL_SPAW
 
 child exit_33{"exit-33", [](std::vector<std::string>) { return 33; }};
 
-constexpr kal_uintptr kMessages = KAL_LINK_MESSAGE | KAL_LINK_HANDLES;
+constexpr kal_uintptr kMessages = KAL_CONN_MESSAGE | KAL_CONN_HANDLES;
 
-int send(kal_link l, const char* bytes, kal_uintptr len, kal_handle* handles, kal_uintptr count) {
+int send(kal_conn l, const char* bytes, kal_uintptr len, kal_handle* handles, kal_uintptr count) {
     const kal_message m{ sizeof(kal_message), const_cast<char*>(bytes), len, handles, count };
     kal_uintptr sent = 0;
-    return kal_link_send(l, &m, &sent);
+    return kal_conn_send(l, &m, &sent);
 }
-void close_link(kal_link l) { kal_close(kal_handle{ KAL_KIND_LINK, l.h }); }
+void close_conn(kal_conn l) { kal_close(kal_handle{ KAL_KIND_CONN, l.h }); }
 
 // Takes its input as a message link, receives a stream with a message, and writes
 // the answer through the stream it was given.
 child channel_echo{"channel-echo", [](std::vector<std::string>) {
-    kal_link ch{};
-    if (kal_link_adopt(kal_stdin(), kMessages, &ch) != kal_ok) return 41;
+    kal_conn ch{};
+    if (kal_conn_adopt(kal_stdin(), kMessages, &ch) != kal_ok) return 41;
     char buf[16];
     kal_handle got[1]{};
     kal_message m{ sizeof(kal_message), buf, sizeof buf, got, 1 };
-    if (kal_link_receive(ch, &m) != kal_ok) return 42;
+    if (kal_conn_recv(ch, &m) != kal_ok) return 42;
     if (m.len != 4 || m.count != 1 || got[0].kind != KAL_KIND_STREAM_OWNED) return 43;
     if (kal_stream_write(kal_stream_of(got[0]), "pong", 4) != 4) return 44;
     kal_close(got[0]);
-    close_link(ch);
+    close_conn(ch);
     return 0;
 }};
 
@@ -116,22 +116,22 @@ UTest channel_rendezvous_test{"channel_rendezvous", [] {
     kal_fs_remove(here, name, len);
     const kal_place at{ sizeof(kal_place), here, name, len, nullptr };
     kal_listener l{};
-    const int lr = kal_link_listen(kMessages, &at, &l);
+    const int lr = kal_conn_listen(kMessages, &at, &l);
     expect(fatal(lr == kal_ok)) << "a listener at a name";
-    kal_link c{}, s{};
-    const int cr = kal_link_connect(kMessages, &at, &c);
+    kal_conn c{}, s{};
+    const int cr = kal_conn_open(kMessages, &at, &c);
     expect(fatal(cr == kal_ok)) << "a connection at the name";
     expect(send(c, "hi", 2, nullptr, 0) == kal_ok) << "a connector sends before it is accepted";
-    const int ar = kal_link_accept(l, &s);
+    const int ar = kal_conn_accept(l, &s);
     expect(ar == kal_ok) << "the listener accepts the connector";
     if (ar == kal_ok) {
         char buf[8];
         kal_message m{ sizeof(kal_message), buf, sizeof buf, nullptr, 0 };
-        const int rr = kal_link_receive(s, &m);
+        const int rr = kal_conn_recv(s, &m);
         expect(rr == kal_ok && m.len == 2) << "what was sent before is received";
-        close_link(s);
+        close_conn(s);
     }
-    close_link(c);
+    close_conn(c);
     kal_close(kal_handle{ KAL_KIND_LISTENER, l.h });
     kal_fs_remove(here, name, len);
 }};
@@ -165,22 +165,22 @@ UTest openkal_0_27_test{"openkal_0_27", [] {
     if (held.h != 0) kal_close(kal_handle{KAL_KIND_JOB, (held).h});
 
     // A message link across a start.
-    expect((kal_interfaces() & KAL_IFACE_LINK) != 0) << "openkal.link is provided";
+    expect((kal_interfaces() & KAL_IFACE_CONN) != 0) << "openkal.conn is provided";
     expect((kal_props(KAL_IFACE_PROCESS) & KAL_PROCESS_PROP_UNIT_HELD) != 0) << "a job holds its members";
     {
-        kal_link a{}, b{};
-        expect(fatal(kal_link_pair(kMessages, &a, &b) == kal_ok)) << "a pair is made";
+        kal_conn a{}, b{};
+        expect(fatal(kal_conn_pair(kMessages, &a, &b) == kal_ok)) << "a pair is made";
         const std::vector<std::string> command = child_command("channel-echo");
         std::vector<const char*> argv;
         std::vector<kal_uintptr> lens;
         for (const auto& x : command) { argv.push_back(x.c_str()); lens.push_back(x.size()); }
         const kal_spawn how{ volume, volume, nullptr, nullptr, 0, KAL_SPAWN_NULL_OUT | KAL_SPAWN_NULL_ERR };
-        const kal_spawn_streams given{ kal_stream_of(kal_handle{ KAL_KIND_LINK, b.h }), {0}, {0} };
+        const kal_spawn_streams given{ kal_stream_of(kal_handle{ KAL_KIND_CONN, b.h }), {0}, {0} };
         kal_process q{};
         expect(fatal(kal_process_spawn(&how, g_self, length(g_self), argv.data(), lens.data(), argv.size(),
                                        nullptr, nullptr, 0, &given, &q) == kal_ok))
             << "a program is started with a link for its input";
-        close_link(b);
+        close_conn(b);
         kal_stream mine{}, theirs{};
         expect(fatal(kal_process_pipe(&mine, &theirs) == kal_ok));
         kal_handle sent{ KAL_KIND_STREAM_OWNED, theirs.h };
@@ -195,7 +195,7 @@ UTest openkal_0_27_test{"openkal_0_27", [] {
         kal_close(kal_handle{KAL_KIND_PROCESS, (q).h});
         expect(st == 0 && !terminated) << "and it ended well (" << st << ")";
         kal_close(kal_handle{KAL_KIND_STREAM_OWNED, (mine).h});
-        close_link(a);
+        close_conn(a);
     }
 
     void* r = nullptr; void* w = nullptr;

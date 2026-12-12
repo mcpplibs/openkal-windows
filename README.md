@@ -22,15 +22,15 @@ openkal 0.27 converges the surface (its `docs/model.md` is the model, `docs/migr
 names), and this implementation follows it; nothing behaves differently.
 
 - **One release and one stream view** (`src/handle.cpp`): `kal_close` and `kal_stream_of` dispatch on
-  the handle's kind, and a link or listener on its shape. An owned stream (`KAL_KIND_STREAM_OWNED`) is a
+  the handle's kind, and a connection or listener on its shape. An owned stream (`KAL_KIND_STREAM_OWNED`) is a
   pipe's end or a stream received.
 - **One enquiry of properties** (`src/version.cpp`): `kal_props(KAL_IFACE_*)`.
-- **`openkal.link`** (`src/link.cpp`). A stream is a Winsock socket --- TCP, or a local stream socket at
+- **`openkal.conn`** (`src/conn.cpp`). A stream is a Winsock socket --- TCP, or a local stream socket at
   a name --- and a pair of streams two sockets over the loopback; a message shape is 0.23.5's
-  message-mode pipe pair. A message-shaped link's word carries the top position, which neither a packed
+  message-mode pipe pair. A message-shaped connection's word carries the top position, which neither a packed
   handle nor a pointer uses (`src/internal.h`); nothing is kept in a table. No program of this system
-  carries handles beside a stream's bytes, so `KAL_LINK_PROP_STREAM_HANDLES` is withheld and that shape
-  refused; a pipe ends whole, so a message link is not half-closed.
+  carries handles beside a stream's bytes, so `KAL_CONN_PROP_STREAM_HANDLES` is withheld and that shape
+  refused; a pipe ends whole, so a message connection is not half-closed.
 - **A file with no name** (`KAL_OPEN_ANONYMOUS`): a temporary file this system removes with its last
   handle, opened sharing nothing, so no other program opens it by its name. A section the paging file
   backs would need its length before `kal_fs_truncate` gives one.
